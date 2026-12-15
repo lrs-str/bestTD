@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Technik-Turnier">
+<meta name="theme-color" content="#1d2740">
+<title>Technik-Turnier · AG Technischer Dienst</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="js/spiel.js" defer></script>
+</head>
+<body>
+<div class="tape"></div>
+<button id="sound-btn" class="icon-btn" aria-label="Ton an/aus">🔊</button>
+
+<!-- Start -->
+<section id="start" class="screen active">
+  <div class="hero">
+    <div class="badge">AG Technischer Dienst</div>
+    <h1>Technik-Turnier</h1>
+    <p class="lead">Drei Disziplinen: <b>Verkabeln</b>, <b>Pinnwände aufbauen</b>, <b>Aufräumen</b>.<br>Wer ist am schnellsten?</p>
+    <div class="start-btns">
+      <button id="btn-play" class="btn huge go">Mitspielen</button>
+      <button id="btn-host" class="btn">Runde leiten</button>
+      <button id="btn-resume" class="btn" hidden>Runde fortsetzen</button>
+      <button id="btn-practice" class="btn ghost">Allein üben</button>
+    </div>
+  </div>
+</section>
+
+<!-- Join -->
+<section id="join" class="screen">
+  <form id="j-form" class="card narrow" autocomplete="off">
+    <h2>Mitspielen</h2>
+    <label>Raumcode<input id="j-code" class="code-input" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="4" placeholder="ABCD"></label>
+    <label>Dein Spitzname<input id="j-name" maxlength="12" autocorrect="off" spellcheck="false" placeholder="z. B. Kabelkönig"></label>
+    <p class="hint">Bitte keinen echten Nachnamen verwenden.</p>
+    <p id="j-err" class="err"></p>
+    <div class="row"><button type="button" id="j-back" class="btn ghost">Zurück</button><button class="btn big go">Los!</button></div>
+  </form>
+</section>
+
+<!-- Connecting -->
+<section id="connecting" class="screen">
+  <div class="card narrow center">
+    <div class="spinner"></div>
+    <p id="con-text">Verbinde …</p>
+    <button id="con-back" class="btn ghost">Abbrechen</button>
+  </div>
+</section>
+
+<!-- Lobby (iPad) -->
+<section id="lobby" class="screen">
+  <div class="card center">
+    <p class="muted">Du spielst als</p>
+    <h2 id="me-name" class="me-name"></h2>
+    <p id="lobby-next" class="lead"></p>
+    <div class="spinner small"></div>
+    <div id="lobby-list" class="chips"></div>
+  </div>
+</section>
+
+<!-- Game -->
+<section id="game" class="screen">
+  <header class="g-head">
+    <button id="g-quit" class="btn small ghost">✕</button>
+    <h2 id="g-title"></h2>
+    <span id="g-progress" class="g-progress"></span>
+    <span id="g-pen" class="g-pen"></span>
+    <span id="g-time" class="g-time">0:00</span>
+  </header>
+  <div id="g-body" class="g-body"></div>
+</section>
+
+<!-- Wait (iPad) -->
+<section id="wait" class="screen">
+  <div class="card center">
+    <div class="trophy">🏁</div>
+    <p id="w-big" class="big-msg"></p>
+    <p id="w-sub" class="muted"></p>
+    <div class="spinner small"></div>
+  </div>
+</section>
+
+<!-- Results (iPad) -->
+<section id="results" class="screen">
+  <div class="card wide">
+    <h2 id="r-title"></h2>
+    <p id="r-big" class="big-msg"></p>
+    <div id="r-body"></div>
+  </div>
+</section>
+
+<!-- Practice -->
+<section id="practice" class="screen">
+  <div class="card narrow center">
+    <h2>Allein üben</h2>
+    <p class="muted">Ohne Wertung – zum Ausprobieren.</p>
+    <div class="practice-btns">
+      <button class="btn big" data-practice="0">🔌 Verkabeln</button>
+      <button class="btn big" data-practice="1">📌 Pinnwände</button>
+      <button class="btn big" data-practice="2">📦 Aufräumen</button>
+    </div>
+    <button id="p-back" class="btn ghost">Zurück</button>
+  </div>
+</section>
+
+<!-- Host -->
+<section id="host" class="screen">
+  <div class="h-grid">
+    <aside class="h-side card">
+      <div class="h-codebox">
+        <span class="muted">Raumcode</span>
+        <div id="h-code" class="h-code">····</div>
+        <div id="h-qr" class="h-qr"></div>
+        <div id="h-link" class="h-link"></div>
+      </div>
+      <p id="h-status" class="status">Verbinde …</p>
+    </aside>
+    <main class="h-main card">
+      <div id="h-ctrl" class="h-ctrl"></div>
+      <div class="h-players-head"><h3>Mitspielende</h3><span id="h-count" class="muted"></span></div>
+      <div id="h-players" class="chips"></div>
+      <div id="h-main"></div>
+    </main>
+  </div>
+</section>
+
+<!-- Overlays -->
+<div id="countdown"><div><div id="cd-title"></div><div id="cd-num">3</div><div id="cd-hint"></div></div></div>
+<div id="offline">Verbindung unterbrochen – verbinde neu …</div>
+<div id="toast"></div>
+<div id="confetti"></div>
+</body>
+</html>
