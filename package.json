@@ -16,6 +16,8 @@
   },
   "type": "module",
   "devDependencies": {
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/comic-neue": "^5.3.1",
     "esbuild": "^0.28.2"
   }
 }

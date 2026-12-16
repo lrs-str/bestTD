@@ -40,6 +40,22 @@ function toast(text, cls = '') {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', 2600);
 }
 
+/* ---------- comic effects ---------- */
+let lastPt = null;
+window.addEventListener('pointerup', e => { lastPt = { x: e.clientX, y: e.clientY }; }, true);
+const HITS = ['ZACK!', 'KLICK!', 'PASST!', 'BÄM!', 'TOP!', 'WUSCH!', 'JA!'];
+function pow(text, { color = '#ffd31a', big = false, center = false } = {}) {
+  const p = document.createElement('div');
+  p.className = 'pow' + (big ? ' big' : '');
+  p.textContent = text;
+  p.style.setProperty('--c', color);
+  const pt = !center && lastPt ? lastPt : { x: innerWidth / 2, y: innerHeight / 2 };
+  p.style.left = Math.min(innerWidth - 120, Math.max(120, pt.x)) + 'px';
+  p.style.top = Math.min(innerHeight - 80, Math.max(110, pt.y - 60)) + 'px';
+  document.body.appendChild(p);
+  setTimeout(() => p.remove(), 950);
+}
+
 /* ---------- wake lock (keeps screens on) ---------- */
 let wakeLock = null;
 async function keepAwake() {
@@ -80,22 +96,29 @@ function runGame({ idx, seed, startAt, onFinish, onTimeout, practice }) {
       started = true;
       cd.classList.remove('show');
       sound('go');
+      pow('LOS!', { color: '#12a65a', big: true, center: true });
       g.inst = MODULES[idx].mount(body, levelFor(idx, seed), {
         onPenalty(sec, why) {
           if (g.done) return;
           g.penalty += sec; g.errors++;
           sound('wrong');
+          pow('AUTSCH!', { color: '#ef3b2c' });
           const p = $('#g-pen'); p.textContent = `+${sec} s · ${why}`; p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
           navigator.vibrate?.(120);
         },
         onDone() {
           if (g.done) return;
           g.done = true; sound('done');
+          setTimeout(() => pow('GESCHAFFT!', { color: '#ff5fa2', big: true, center: true }), 200);
           const time = Math.round((elapsed() + g.penalty) * 10) / 10;
           clearInterval(g.timer);
           onFinish(time, g.errors);
         },
-        onProgress(n, total) { $('#g-progress').textContent = `${n} / ${total}`; if (n) sound('ok'); },
+        onProgress(n, total) {
+          $('#g-progress').textContent = `${n} / ${total}`;
+          if (n > (g.prog || 0) && n < total) { sound('ok'); pow(HITS[Math.floor(Math.random() * HITS.length)]); }
+          g.prog = n;
+        },
       });
     }
     const e = elapsed();

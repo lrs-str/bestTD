@@ -534,6 +534,7 @@
     }
     for (const p of lvl.ports) {
       const g = el("g", { class: "port", transform: `translate(${p.x} ${p.y})` }, gPort);
+      el("circle", { r: 19, class: "ring" }, g);
       el("circle", { r: 15, fill: "#fff", stroke: KINDS[p.kind].color, "stroke-width": 6 }, g);
       el("circle", { r: 5, fill: KINDS[p.kind].color }, g);
       if (p.label) {
@@ -571,6 +572,7 @@
       cables.splice(cables.indexOf(c), 1);
       c.path.remove();
       c.hit.remove();
+      c.outline.remove();
       used.delete(c.a);
       used.delete(c.b);
       portEls[c.a].classList.remove("used");
@@ -580,9 +582,10 @@
     function addCable(a, b) {
       const pa = portById[a], pb = portById[b];
       const d = curve(pa, pb);
+      const outline = el("path", { d, class: "cable-outline" }, gCab);
       const path = el("path", { d, class: "cable", stroke: KINDS[pa.kind].color }, gCab);
       const hit = el("path", { d, class: "cable-hit" }, gCab);
-      const c = { a, b, path, hit };
+      const c = { a, b, path, hit, outline };
       hit.addEventListener("pointerdown", (e) => {
         if (drag || finished || nearest(toSvg(e), 34)) return;
         e.stopPropagation();
@@ -986,6 +989,22 @@
     clearTimeout(toast.t);
     toast.t = setTimeout(() => t.className = "", 2600);
   }
+  var lastPt = null;
+  window.addEventListener("pointerup", (e) => {
+    lastPt = { x: e.clientX, y: e.clientY };
+  }, true);
+  var HITS = ["ZACK!", "KLICK!", "PASST!", "B\xC4M!", "TOP!", "WUSCH!", "JA!"];
+  function pow(text, { color = "#ffd31a", big = false, center = false } = {}) {
+    const p = document.createElement("div");
+    p.className = "pow" + (big ? " big" : "");
+    p.textContent = text;
+    p.style.setProperty("--c", color);
+    const pt = !center && lastPt ? lastPt : { x: innerWidth / 2, y: innerHeight / 2 };
+    p.style.left = Math.min(innerWidth - 120, Math.max(120, pt.x)) + "px";
+    p.style.top = Math.min(innerHeight - 80, Math.max(110, pt.y - 60)) + "px";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 950);
+  }
   var wakeLock = null;
   async function keepAwake() {
     try {
@@ -1033,12 +1052,14 @@
         started = true;
         cd.classList.remove("show");
         sound("go");
+        pow("LOS!", { color: "#12a65a", big: true, center: true });
         g.inst = MODULES[idx].mount(body, levelFor(idx, seed), {
           onPenalty(sec, why) {
             if (g.done) return;
             g.penalty += sec;
             g.errors++;
             sound("wrong");
+            pow("AUTSCH!", { color: "#ef3b2c" });
             const p = $("#g-pen");
             p.textContent = `+${sec} s \xB7 ${why}`;
             p.classList.remove("flash");
@@ -1050,13 +1071,18 @@
             if (g.done) return;
             g.done = true;
             sound("done");
+            setTimeout(() => pow("GESCHAFFT!", { color: "#ff5fa2", big: true, center: true }), 200);
             const time = Math.round((elapsed() + g.penalty) * 10) / 10;
             clearInterval(g.timer);
             onFinish(time, g.errors);
           },
           onProgress(n, total) {
             $("#g-progress").textContent = `${n} / ${total}`;
-            if (n) sound("ok");
+            if (n > (g.prog || 0) && n < total) {
+              sound("ok");
+              pow(HITS[Math.floor(Math.random() * HITS.length)]);
+            }
+            g.prog = n;
           }
         });
       }

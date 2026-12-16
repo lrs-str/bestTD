@@ -145,7 +145,7 @@ body[data-mode="practice"] #g-quit { display: inline-block; }
 .port-label { font-size: 13px; font-weight: 700; fill: var(--muted); }
 .port-label.on-dark { fill: #fff; font-size: 11px; }
 body[data-screen="game"] #sound-btn { display: none; }
-.port circle:first-child { transition: transform .15s; }
+.port circle:nth-child(2) { transition: transform .15s; }
 .port.active circle:first-child { transform: scale(1.35); }
 .port.used circle:first-child { fill: #f1f1f1; }
 .port.wrong { animation: shake .5s; }
@@ -229,3 +229,173 @@ body[data-screen="game"] #sound-btn { display: none; }
 @media (orientation: portrait) {
   .g-body.g0 .rotate-hint { display: block; text-align: center; background: var(--yellow); font-weight: 800; padding: 6px; margin: 8px 14px 0; border-radius: 10px; }
 }
+
+/* =====================================================================
+   COMIC-STIL
+   ===================================================================== */
+@font-face { font-family: "Bangers"; src: url(../fonts/bangers.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Comic Neue"; src: url(../fonts/comic-neue.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Comic Neue"; src: url(../fonts/comic-neue-bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --ink: #111;
+  --bg: #fff3c4;
+  --navy: #1f3fa8;
+  --navy2: #1f3fa8;
+  --blue: #1f6ff0;
+  --red: #ef3b2c;
+  --green: #12a65a;
+  --yellow: #ffd31a;
+  --pink: #ff5fa2;
+  --line: 4px solid var(--ink);
+  --pop: 6px 6px 0 var(--ink);
+  --radius: 10px;
+}
+html, body {
+  font-family: "Comic Neue", "Comic Sans MS", -apple-system, sans-serif; font-weight: 700;
+  background-color: var(--bg);
+  background-image: radial-gradient(#f2b84b 22%, transparent 24%);
+  background-size: 14px 14px;
+}
+h1, h2, h3, .btn, .badge, .g-head h2, .g-time, .h-code, .big-time, .pod-block, .bd-count, .cl-doorname, .dev-label,
+#cd-title, #cd-num, .me-name, .pow, .chip, .tbl th, label, .bd-name, .g-progress, .g-pen, .cl-count, .bd-rownum, .lead b {
+  font-family: "Bangers", "Impact", sans-serif; font-weight: 400; letter-spacing: 1px;
+}
+h2 { font-size: 34px; }
+h3 { font-size: 26px; }
+.muted { color: #4a4a4a; }
+
+/* cards = comic panels */
+.card { border: var(--line); box-shadow: var(--pop); border-radius: var(--radius); }
+.tape { height: 10px; border-bottom: 3px solid var(--ink); }
+
+/* buttons */
+.btn { border: var(--line); box-shadow: 4px 4px 0 var(--ink); border-radius: 12px; font-size: 22px; letter-spacing: 1.5px; background: var(--blue);
+  text-shadow: 2px 2px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.btn.go { background: var(--green); }
+.btn.ghost { background: #fff; color: var(--ink); box-shadow: 4px 4px 0 var(--ink); text-shadow: none; }
+.btn.big { font-size: 26px; }
+.btn.huge { font-size: 36px; background: var(--red); }
+.btn.armed { background: var(--red); }
+.icon-btn { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); background: #fff; }
+
+/* start screen: sunburst */
+#start.active { background: repeating-conic-gradient(from 0deg at 50% 45%, #ffd31a 0 10deg, #ffbe1a 10deg 20deg); }
+.hero h1 { font-size: clamp(64px, 11vw, 128px); color: var(--yellow); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill;
+  text-shadow: 7px 7px 0 var(--ink); transform: rotate(-3deg); letter-spacing: 3px; margin: 10px 0 18px; }
+.hero .lead { background: #fff; border: var(--line); box-shadow: var(--pop); border-radius: 22px; padding: 14px 22px; position: relative; display: inline-block; }
+.hero .lead::after { content: ""; position: absolute; left: 50%; bottom: -22px; border: 12px solid transparent; border-top: 14px solid var(--ink); }
+.badge { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); background: var(--pink); color: #fff; font-size: 22px; text-shadow: 2px 2px 0 var(--ink); }
+
+/* forms */
+input { border: var(--line); border-radius: 10px; background: #fff; font-family: "Comic Neue", sans-serif; font-weight: 700; }
+.code-input { font-family: "Bangers", sans-serif; letter-spacing: 14px; font-size: 44px; }
+label { font-size: 22px; }
+
+/* chips, tables, podium */
+.chip { border: 3px solid var(--ink); background: #fff; font-size: 20px; box-shadow: 2px 2px 0 var(--ink); }
+.chip.me { background: var(--yellow); }
+.chip.done { background: #9ff0bd; }
+.chip small { font-family: "Comic Neue", sans-serif; font-weight: 700; color: #333; }
+.chip .kick { border: 2px solid var(--ink); background: #fff; color: var(--ink); font-family: inherit; }
+.me-name { font-size: 60px; color: var(--yellow); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
+.tbl { border: var(--line); border-collapse: separate; border-spacing: 0; border-radius: 8px; overflow: hidden; background: #fff; }
+.tbl th { background: var(--yellow); color: var(--ink); font-size: 19px; border-bottom: var(--line); }
+.tbl td { border-bottom: 2px solid #111; font-size: 18px; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.you td { background: #ffe066; }
+.pod-block { border: var(--line); border-bottom: 0; text-shadow: 3px 3px 0 var(--ink); font-size: 56px; }
+.p1 .pod-block { background: var(--yellow); color: #fff; }
+.p2 .pod-block { background: #b8c4d6; }
+.p3 .pod-block { background: #e08a3c; }
+.pod-name { font-family: "Bangers", sans-serif; font-weight: 400; font-size: 28px; }
+.podium { border-bottom: var(--line); }
+.big-msg { font-size: 30px; }
+.big-msg b { font-family: "Bangers", sans-serif; font-weight: 400; font-size: 1.25em; color: var(--red); letter-spacing: 1px; }
+.trophy { font-size: 80px; }
+.spinner { border-color: #fff; border-top-color: var(--red); outline: 3px solid var(--ink); outline-offset: -1px; }
+.err { color: var(--red); }
+
+/* host */
+.h-code { color: var(--yellow); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); font-size: 96px; letter-spacing: 8px; }
+.h-qr svg { border: var(--line); border-radius: 8px; }
+.big-time { color: var(--red); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; font-size: 72px; }
+.status.ok { color: var(--green); }
+
+/* game header = comic title strip */
+.g-head { background: var(--yellow); color: var(--ink); border-bottom: var(--line); border-top: var(--line); }
+.g-head h2 { font-size: 32px; letter-spacing: 1.5px; }
+.g-time { font-size: 44px; color: #fff; -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 3px 3px 0 var(--ink); }
+.g-time.late { color: var(--red); }
+.g-progress { background: #fff; border: 3px solid var(--ink); font-size: 22px; }
+.g-pen { background: var(--red); border: 3px solid var(--ink); font-size: 20px; }
+#g-quit { color: var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--ink); text-shadow: none; }
+.g-body { background: #fffaf0; }
+
+/* game 1: cabling */
+.cab-task { border: 3px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); font-size: 17px; }
+.cab-task b { font-family: "Bangers", sans-serif; font-weight: 400; font-size: 19px; letter-spacing: 1px; }
+.kind-dot { border: 2px solid var(--ink); }
+.cab-legend { color: #333; font-size: 15px; }
+.cab-field { background-image: radial-gradient(#e9dcc0 20%, transparent 22%); background-size: 12px 12px; }
+.dev-label { font-size: 22px; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; }
+.dev rect, .dev circle { stroke: var(--ink); stroke-width: 4; }
+.dev path { stroke: var(--ink); stroke-width: 3; }
+.port-label { font-family: "Comic Neue", sans-serif; font-size: 14px; fill: var(--ink); }
+.port-label.on-dark { fill: #fff; font-size: 12px; }
+.port .ring { fill: var(--ink); }
+.cable { stroke-width: 9; }
+.cable-outline { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; pointer-events: none; }
+
+/* game 2: boards */
+.bd-rule { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); border-radius: 16px; font-size: 17px; }
+.bd-rule b { font-family: "Bangers", sans-serif; font-weight: 400; font-size: 19px; letter-spacing: 1px; }
+.bd-row { border: 3px solid var(--ink); border-bottom: 8px solid var(--ink); border-radius: 10px; }
+.bd-row.hover { background: #d8ecff; }
+.bd-row.bad { background: #ffd0c9; }
+.bd-rownum { color: var(--ink); font-size: 26px; }
+.bd-hint { color: #8a8a8a; }
+.piece.leg { border: 3px solid var(--ink); border-bottom-width: 6px; background: linear-gradient(90deg, #9aa3ad, #e6ebf0, #9aa3ad); }
+.piece.wall { border: 4px solid var(--ink); background-color: #d9a05b; }
+.bd-bottom { background: var(--yellow); border-top: var(--line); }
+.bd-stock { border: var(--line); box-shadow: 4px 4px 0 var(--ink); }
+.bd-count { font-size: 34px; color: var(--red); }
+.bd-name { font-size: 22px; }
+.bd-msg { border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); font-size: 19px; border-radius: 16px; }
+
+/* game 3: cleanup */
+.cl-door { border: var(--line); box-shadow: 4px 4px 0 var(--ink); background: #fff; border-radius: 12px; }
+.cl-door.hover { background: color-mix(in srgb, var(--c) 30%, white); }
+.cl-doorname { font-size: 28px; }
+.cl-count { border: 3px solid var(--ink); font-size: 20px; }
+.cl-pile { border: var(--line); background: #c98a4b repeating-linear-gradient(90deg, #d39a5c 0 60px, #c98a4b 60px 120px); }
+.cl-item { border: var(--line); box-shadow: 4px 4px 0 var(--ink); border-radius: 10px; }
+.cl-item.dragging { box-shadow: 10px 10px 0 var(--ink); }
+.cl-name { font-size: clamp(12px, 1.5vw, 17px); }
+.cl-icon svg rect, .cl-icon svg circle, .bd-stock svg rect, .bd-stock svg circle { stroke: var(--ink); stroke-width: 4; }
+.cl-icon svg path, .bd-stock svg path { stroke: var(--ink); }
+
+/* countdown in a starburst */
+#countdown { background: rgba(31, 63, 168, .92); background-image: radial-gradient(#ffffff22 22%, transparent 24%); background-size: 16px 16px; }
+#cd-title { font-size: 54px; color: #fff; text-shadow: 4px 4px 0 var(--ink); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+#cd-num { display: inline-flex; align-items: center; justify-content: center; width: 260px; height: 260px; margin: 16px 0; font-size: 150px; color: var(--ink); background: var(--yellow);
+  clip-path: polygon(50% 0, 61% 23%, 86% 10%, 79% 37%, 100% 50%, 79% 63%, 86% 90%, 61% 77%, 50% 100%, 39% 77%, 14% 90%, 21% 63%, 0 50%, 21% 37%, 14% 10%, 39% 23%);
+  animation: burst .5s ease-out; }
+#cd-hint { background: #fff; color: var(--ink); border: var(--line); border-radius: 20px; padding: 12px 20px; font-size: 24px; display: inline-block; box-shadow: var(--pop); }
+@keyframes burst { from { transform: scale(.4) rotate(-20deg); } to { transform: scale(1) rotate(0); } }
+
+/* POW / ZACK effects */
+.pow { position: fixed; z-index: 45; pointer-events: none; font-size: 54px; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink);
+  padding: 34px 46px; background: var(--c, var(--yellow)); transform: translate(-50%, -50%);
+  clip-path: polygon(50% 0, 60% 20%, 82% 8%, 78% 32%, 100% 40%, 82% 54%, 96% 78%, 70% 74%, 62% 100%, 48% 80%, 28% 98%, 26% 74%, 2% 78%, 16% 56%, 0 38%, 22% 32%, 16% 8%, 40% 20%);
+  animation: pow .9s ease-out forwards; }
+.pow.big { font-size: 84px; padding: 60px 80px; }
+@keyframes pow { 0% { transform: translate(-50%, -50%) scale(.3) rotate(-15deg); opacity: 1; } 25% { transform: translate(-50%, -50%) scale(1.1) rotate(4deg); }
+  40% { transform: translate(-50%, -50%) scale(1) rotate(0); } 80% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.05); opacity: 0; } }
+
+#offline, #toast { border: var(--line); box-shadow: var(--pop); font-family: "Bangers", sans-serif; font-weight: 400; font-size: 24px; letter-spacing: 1px; }
+#confetti i { border: 2px solid var(--ink); }
+.rotate-hint { border: 3px solid var(--ink); }
+#countdown > div { display: flex; flex-direction: column; align-items: center; }
+.hero h1 { color: #fff; text-shadow: 7px 7px 0 var(--red), 10px 10px 0 var(--ink); }

@@ -29,7 +29,7 @@ Jede Runde ist anders, aber innerhalb einer Runde bekommen alle **dieselbe** Auf
 ## Auf GitHub veröffentlichen
 
 1. Auf github.com ein neues **öffentliches** Repository anlegen, zum Beispiel `technik-turnier`.
-2. Mit **„Add file“ → „Upload files“** den kompletten Inhalt dieses Ordners hochladen, mit den Ordnern `css`, `js`, `vendor` und `icons`. Die Ordner `docs` und `tests` und die Datei `package.json` werden nicht gebraucht, stören aber auch nicht.
+2. Mit **„Add file“ → „Upload files“** den kompletten Inhalt dieses Ordners hochladen, mit den Ordnern `css`, `js`, `vendor`, `fonts` und `icons`. Die Ordner `docs` und `tests` und die Datei `package.json` werden nicht gebraucht, stören aber auch nicht.
 3. Unter **Settings → Pages** bei „Branch“ den Zweig `main` und den Ordner `/ (root)` wählen und speichern.
 4. Nach ein bis zwei Minuten läuft das Spiel unter `https://DEIN-NAME.github.io/technik-turnier/`.
 
@@ -63,6 +63,7 @@ Die iPads verbinden sich direkt mit dem Leitungsgerät. Manche Schul-WLANs lasse
 | `js/puzzles.js` | erzeugt die Aufgaben und prüft sie (Geräte, Material, Gegenstände) |
 | `js/games/` | die drei Minispiele |
 | `js/icons.js` | selbst gezeichnete Grafiken |
+| `fonts/` | Comic-Schriften Bangers und Comic Neue (frei nutzbar, siehe `fonts/OFL.txt`) |
 | `js/net.js`, `vendor/` | Verbindung zwischen den Geräten (PeerJS), QR-Code |
 | `tests/` | automatische Tests (`npm test`) |
 | `docs/` | Bauanleitung und Umsetzungsplan |
@@ -73,7 +74,7 @@ Die iPads verbinden sich direkt mit dem Leitungsgerät. Manche Schul-WLANs lasse
 
 Die Grafiken sind im Moment selbst gezeichnet. Wenn du eigene erstellen möchtest, nutze für alle Bilder denselben Stil-Zusatz:
 
-> *Stil:* flache Vektor-Illustration, dicke dunkle Umrisslinien, kräftige Farben, freundlich, Frontansicht, mittig, transparenter Hintergrund, kein Text, keine Schatten, quadratisch 512 × 512 px, PNG
+> *Stil:* Comic-Illustration, dicke schwarze Umrisslinien, kräftige flache Farben, etwas Rasterpunkte, freundlich, Frontansicht, mittig, transparenter Hintergrund, kein Text, keine Schatten, quadratisch 512 × 512 px, PNG
 
 | Datei | Prompt (+ Stil) |
 |---|---|

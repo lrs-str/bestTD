@@ -38,6 +38,7 @@ export function mount(root, lvl, { onPenalty, onDone, onProgress }) {
   }
   for (const p of lvl.ports) {
     const g = el('g', { class: 'port', transform: `translate(${p.x} ${p.y})` }, gPort);
+    el('circle', { r: 19, class: 'ring' }, g);
     el('circle', { r: 15, fill: '#fff', stroke: KINDS[p.kind].color, 'stroke-width': 6 }, g);
     el('circle', { r: 5, fill: KINDS[p.kind].color }, g);
     if (p.label) { const t = el('text', { y: 30, 'text-anchor': 'middle', class: 'port-label' + (p.role === 'micIn' || p.role === 'lineIn' ? ' on-dark' : '') }, g); t.textContent = p.label; }
@@ -61,7 +62,7 @@ export function mount(root, lvl, { onPenalty, onDone, onProgress }) {
 
   function removeCable(c) {
     cables.splice(cables.indexOf(c), 1);
-    c.path.remove(); c.hit.remove();
+    c.path.remove(); c.hit.remove(); c.outline.remove();
     used.delete(c.a); used.delete(c.b);
     portEls[c.a].classList.remove('used'); portEls[c.b].classList.remove('used');
     onProgress?.(cables.length, lvl.tasks.length);
@@ -69,9 +70,10 @@ export function mount(root, lvl, { onPenalty, onDone, onProgress }) {
   function addCable(a, b) {
     const pa = portById[a], pb = portById[b];
     const d = curve(pa, pb);
+    const outline = el('path', { d, class: 'cable-outline' }, gCab);
     const path = el('path', { d, class: 'cable', stroke: KINDS[pa.kind].color }, gCab);
     const hit = el('path', { d, class: 'cable-hit' }, gCab);
-    const c = { a, b, path, hit };
+    const c = { a, b, path, hit, outline };
     hit.addEventListener('pointerdown', e => {
       if (drag || finished || nearest(toSvg(e), 34)) return; // touching a socket: start a new cable instead
       e.stopPropagation(); removeCable(c);
