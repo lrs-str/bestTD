@@ -118,3 +118,16 @@ test('disconnected name can be taken over', () => {
   assert.equal(b.ok, true); assert.equal(b.player.id, a.id);
   assert.equal(r.join('Mia', 'a').ok, false);
 });
+
+test('four games, game 4 ended with ranking', () => {
+  const r = createRoom();
+  const a = r.join('A', '1').player, b = r.join('B', '2').player;
+  for (let i = 0; i < 3; i++) { r.startGame(i, i, 0); r.endGame(); }
+  assert.equal(r.phase(), 'results');
+  r.startGame(3, 9, 0);
+  assert.equal(r.isGameOver(10 ** 9), false); // game 4 ends only by its rounds
+  r.endGameWith([{ id: b.id, done: true, time: 12, place: 1, points: 10, label: '2 Siege' }, { id: a.id, done: false, time: null, place: null, points: 0, label: '0 Siege' }]);
+  assert.equal(r.phase(), 'final');
+  assert.equal(r.standings()[0].id, b.id);
+  assert.equal(r.standings()[0].points.length, 4);
+});

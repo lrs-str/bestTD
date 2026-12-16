@@ -1,10 +1,11 @@
 # Technik-Turnier · AG Technischer Dienst
 
-Ein Wettkampfspiel als Belohnung für die AG. Die Schüler:innen spielen auf ihren iPads gegeneinander, und zwar in drei Disziplinen:
+Ein Wettkampfspiel als Belohnung für die AG. Die Schüler:innen spielen auf ihren iPads gegeneinander, und zwar in vier Disziplinen:
 
 1. **Verkabeln:** Mikrofone, Mischpult, Lautsprecher, Laptop, Beamer und Steckdosenleiste richtig verbinden (XLR, Klinke, HDMI, Strom).
 2. **Pinnwände:** Mit dem vorgegebenen Material Pinnwände aufbauen. Eine Wand hängt zwischen zwei Beinen, nebeneinander stehende Wände teilen sich ein Bein. Es muss alles verbaut werden.
 3. **Aufräumen:** Instrumente in den Musikraum, Kabel in den Medienraum, Stellwandteile in den Stellwandraum bringen.
+4. **Finde den Hausmeister:** Alle steuern eine Figur durch dieselbe Schule (von oben gesehen). Vom Flur geht es in 6 Räume, in die man erst hineinsieht, wenn man drin ist. Wer den Hausmeister zuerst berührt, gewinnt die Runde. Es gibt 7 Runden. Steuerung: aufs Ziel tippen oder den Finger gedrückt halten und ziehen.
 
 Jede Runde ist anders, aber innerhalb einer Runde bekommen alle **dieselbe** Aufgabe.
 
@@ -14,9 +15,11 @@ Jede Runde ist anders, aber innerhalb einer Runde bekommen alle **dieselbe** Auf
 2. **Schüler:innen:** QR-Code scannen oder die Seite öffnen und auf **„Mitspielen“** tippen. Dann Code und Spitznamen eingeben.
 3. Die Leitung startet Spiel 1. Nach dem Countdown spielen alle gleichzeitig.
 4. Ein Spiel endet, wenn alle fertig sind, nach 3 Minuten oder wenn die Leitung auf „Spiel beenden“ tippt.
-5. Nach jedem Spiel gibt es eine Zwischenwertung, nach Spiel 3 die Siegerehrung.
+5. Nach jedem Spiel gibt es eine Zwischenwertung, nach Spiel 4 die Siegerehrung.
 
 **Punkte pro Spiel:** Platz 1 bekommt 10 Punkte, dann 8, 6, 5, 4, 3, 2, ab Platz 8 je 1 Punkt. Wer nicht fertig wird, bekommt 0 Punkte. Gezählt wird die Zeit plus Strafsekunden für Fehler: 5 s beim Verkabeln und bei den Pinnwänden, 3 s beim Aufräumen. Bei Punktgleichheit gewinnt, wer insgesamt schneller war.
+
+**Spiel 4 (Hausmeister):** Die Platzierung ergibt sich aus der Zahl der Rundensiege, bei Gleichstand gewinnt die schnellere Gesamtzeit der Siege. Wer keine Runde gewinnt, bekommt 0 Punkte. Findet ihn 60 Sekunden lang niemand, gibt es in dieser Runde keine Sieger:in. Am Beamer siehst du live die ganze Schule mit allen Figuren. Den Hausmeister zeigt der Beamer erst, wenn er gefunden ist.
 
 **Gut zu wissen**
 - Das Leitungsgerät muss während der ganzen Runde die Seite offen haben. Lädt die Seite aus Versehen neu, tippst du auf **„Runde … fortsetzen“**. Code und Punkte bleiben erhalten.
@@ -61,7 +64,8 @@ Die iPads verbinden sich direkt mit dem Leitungsgerät. Manche Schul-WLANs lasse
 | `js/app.js` | Ablauf: Leitung, Mitspielen, Wertung |
 | `js/room.js` | Spielerliste, Punkte, Spielende (Leitungsgerät) |
 | `js/puzzles.js` | erzeugt die Aufgaben und prüft sie (Geräte, Material, Gegenstände) |
-| `js/games/` | die drei Minispiele |
+| `js/games/` | die vier Minispiele |
+| `js/schoolmap.js` | Karte der Schule, Wege, Verstecke des Hausmeisters (Spiel 4) |
 | `js/icons.js` | selbst gezeichnete Grafiken |
 | `fonts/` | Comic-Schriften Bangers und Comic Neue (frei nutzbar, siehe `fonts/OFL.txt`) |
 | `js/net.js`, `vendor/` | Verbindung zwischen den Geräten (PeerJS), QR-Code |

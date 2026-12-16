@@ -5,6 +5,9 @@ import { hostNet, clientNet, makeCode, CODE_CHARS } from './net.js';
 import * as cabling from './games/cabling.js';
 import * as boards from './games/boards.js';
 import * as cleanup from './games/cleanup.js';
+import * as hausmeister from './games/hausmeister.js';
+import { PLAYER_COLORS } from './games/hausmeister.js';
+import { rankByWins } from './scoring.js';
 import { sound, toggleSound, soundOn } from './sound.js';
 
 const TIME_LIMIT = 180;
@@ -26,9 +29,12 @@ const GAME_INFO = [
   { title: 'Verkabeln', hint: 'Verbinde alle Geräte richtig – so schnell du kannst!' },
   { title: 'Pinnwände', hint: 'Baue alle Pinnwände auf und nutze das ganze Material!' },
   { title: 'Aufräumen', hint: 'Bring alles in den richtigen Raum!' },
+  { title: 'Finde den Hausmeister', hint: 'Lauf durch die Schule und berühre als Erste:r den Hausmeister! 7 Runden.' },
 ];
-const MODULES = [cabling, boards, cleanup];
-const levelFor = (idx, seed) => idx === 0 ? genCabling(seed) : idx === 1 ? genBoards(seed) : { items: genCleanup(seed), seed };
+// practice adapter for game 4 (in a match it runs in rounds, see handleHm)
+const hmSolo = { mount: (root, lvl, cbs) => hausmeister.mount(root, { seed: lvl.seed, round: 0, me: { name: 'Du', color: PLAYER_COLORS[0], index: 0 } }, { onFound: () => cbs.onDone() }) };
+const MODULES = [cabling, boards, cleanup, hmSolo];
+const levelFor = (idx, seed) => idx === 0 ? genCabling(seed) : idx === 1 ? genBoards(seed) : idx === 2 ? { items: genCleanup(seed), seed } : { seed };
 
 /* ---------- screens ---------- */
 function show(id) {
@@ -141,9 +147,9 @@ function stopGame() {
 /* ---------- shared: result tables ---------- */
 function gameTable(last, players, youId) {
   if (!last?.length) return '<p class="muted">Noch keine Ergebnisse.</p>';
-  return `<table class="tbl"><tr><th>Platz</th><th>Name</th><th>Zeit</th><th>Punkte</th></tr>${last.map(r => `
+  return `<table class="tbl"><tr><th>Platz</th><th>Name</th><th>${last[0]?.label ? 'Siege' : 'Zeit'}</th><th>Punkte</th></tr>${last.map(r => `
     <tr class="${r.id === youId ? 'you' : ''}"><td>${r.place ?? '–'}</td><td>${esc(players[r.id] ?? '?')}</td>
-    <td>${r.done ? fmt(r.time) + (r.errors ? ` <small>(${r.errors} Fehler)</small>` : '') : 'nicht fertig'}</td><td><b>${r.points}</b></td></tr>`).join('')}</table>`;
+    <td>${r.label ? esc(r.label) : r.done ? fmt(r.time) + (r.errors ? ` <small>(${r.errors} Fehler)</small>` : '') : 'nicht fertig'}</td><td><b>${r.points}</b></td></tr>`).join('')}</table>`;
 }
 function totalTable(standings, played, youId) {
   return `<table class="tbl"><tr><th>#</th><th>Name</th>${GAMES.map((g, i) => `<th class="${i < played ? '' : 'dim'}">${g}</th>`).join('')}<th>Gesamt</th></tr>${standings.map(s => `
@@ -183,6 +189,75 @@ function startHost(resume) {
   const save = () => store.set('agtd-host', { code, room: room.snapshot(), at: Date.now() });
 
   const names = () => Object.fromEntries(room.players().map(p => [p.id, p.name]));
+
+  // ----- Spiel 4: Hausmeister (7 rounds, live positions) -----
+  const HM_ROUNDS = 7, HM_ROUND_MS = 60000, HM_PAUSE_MS = 3500, HM_NEXT_MS = 3000;
+  let hm = null, live = null;
+  const indexOf = pid => Math.max(0, room.players().findIndex(p => p.id === pid));
+  const colorOf = pid => PLAYER_COLORS[indexOf(pid) % PLAYER_COLORS.length];
+  const winnerName = () => hm && hm.state === 'pause' ? (names()[hm.winners[hm.round]] ?? null) : null;
+  function mountLive() {
+    live?.destroy();
+    const box = $('#h-live'); box.hidden = false;
+    live = hausmeister.mount(box, { seed: hm.seed, round: hm.round, me: null, spectator: true, hideHausmeister: true,
+      startAt: hm.roundStart, title: `Runde ${hm.round + 1} / ${HM_ROUNDS}` });
+  }
+  function hmStart(seed, startAt) {
+    hm = { seed, round: 0, state: 'run', roundStart: startAt, winners: [], winTimes: [], pos: new Map() };
+    mountLive();
+  }
+  function hmEndRound(pid, t) {
+    hm.winners[hm.round] = pid; hm.winTimes[hm.round] = t;
+    hm.state = 'pause'; hm.pauseUntil = Date.now() + HM_PAUSE_MS;
+    const n = pid ? names()[pid] : null;
+    live?.freeze(n ? `🏆 ${esc(n)} hat ihn gefunden!` : 'Niemand hat ihn gefunden!');
+    sound('done');
+    broadcast();
+  }
+  function hmNext() {
+    hm.round++;
+    if (hm.round >= HM_ROUNDS) return hmFinish();
+    hm.state = 'run'; hm.roundStart = Date.now() + HM_NEXT_MS; hm.pos = new Map();
+    mountLive(); broadcast();
+  }
+  function hmFinish() {
+    const entries = room.players().map(p => ({
+      id: p.id,
+      wins: hm.winners.filter(w => w === p.id).length,
+      winTime: hm.winners.reduce((a, w, i) => a + (w === p.id ? hm.winTimes[i] : 0), 0),
+    }));
+    room.endGameWith(rankByWins(entries));
+    hm = null; live?.destroy(); live = null; $('#h-live').hidden = true;
+    sound('done'); if (room.phase() === 'final') confetti();
+    broadcast();
+  }
+  function hmState(pid) {
+    if (!hm) return null;
+    const nm = names();
+    return {
+      seed: hm.seed, round: hm.round, rounds: HM_ROUNDS, state: hm.state, inMs: hm.roundStart - Date.now(),
+      winner: winnerName(), winnerId: hm.state === 'pause' ? hm.winners[hm.round] ?? null : null,
+      wins: hm.winners.filter(Boolean).map(w => nm[w]),
+      me: { index: indexOf(pid), color: colorOf(pid) },
+      colors: Object.fromEntries(room.players().map(p => [p.id, colorOf(p.id)])),
+    };
+  }
+  setInterval(() => {
+    if (!hm) return;
+    const now = Date.now();
+    if (hm.state === 'run' && now > hm.roundStart + HM_ROUND_MS) hmEndRound(null, 0);
+    else if (hm.state === 'pause' && now > hm.pauseUntil) hmNext();
+    if (hm && hm.state === 'run') {
+      const p = [...hm.pos].map(([id, q]) => [id, q.x, q.y]);
+      if (p.length) {
+        net?.broadcast({ t: 'pos', r: hm.round, p });
+        const nm = names();
+        live?.setOthers(p.map(([id, x, y]) => ({ id, x, y, name: nm[id] ?? '?', color: colorOf(id) })));
+      }
+      const t = $('#h-timer'); if (t) t.textContent = now < hm.roundStart ? 'Gleich …' : fmt((HM_ROUND_MS - (now - hm.roundStart)) / 1000);
+    }
+  }, 100);
+
   function stateFor(peerId) {
     const pid = peerToPlayer.get(peerId);
     const g = room.game();
@@ -194,6 +269,7 @@ function startHost(resume) {
       players: room.players().map(p => ({ name: p.name, connected: p.connected, done: !!(g && ph === 'playing' && g.results.has(p.id)) })),
       names: names(), last: room.lastResults(), standings: st,
       you: { id: pid, done: !!(g && ph === 'playing' && g.results.has(pid)), result: g && ph === 'playing' ? g.results.get(pid) || null : null },
+      hm: hmState(pid),
     };
   }
   const broadcast = () => { net?.broadcast(stateFor); render(); save(); };
@@ -211,6 +287,12 @@ function startHost(resume) {
     } else if (m.t === 'result') {
       const pid = peerToPlayer.get(peerId);
       if (pid && room.game()?.idx === m.idx && room.submit(pid, m)) { sound('ok'); checkOver(); broadcast(); }
+    } else if (m.t === 'pos') {
+      const pid = peerToPlayer.get(peerId);
+      if (pid && hm && m.r === hm.round && isFinite(m.x) && isFinite(m.y)) hm.pos.set(pid, { x: +m.x, y: +m.y });
+    } else if (m.t === 'found') {
+      const pid = peerToPlayer.get(peerId);
+      if (pid && hm && hm.state === 'run' && m.r === hm.round && Date.now() >= hm.roundStart) hmEndRound(pid, Math.round((Date.now() - hm.roundStart) / 100) / 10);
     }
   }
   function onLeave(peerId) {
@@ -268,6 +350,10 @@ function startHost(resume) {
     let ctrl = '', main = '';
     if (ph === 'lobby' || ph === 'results') {
       ctrl = `<button class="btn big go" id="h-start" ${players.length && ready ? '' : 'disabled'}>Spiel ${nextIdx + 1} starten: ${GAMES[nextIdx]}</button>`;
+    } else if (ph === 'playing' && hm) {
+      ctrl = `<div class="h-run"><span class="big-time" id="h-timer">1:00</span><span>Runde ${hm.round + 1} / ${HM_ROUNDS}</span></div>
+              <button class="btn" id="h-end">Spiel beenden</button>
+              <div class="wins">${Array.from({ length: HM_ROUNDS }, (_, i) => { const w = hm.winners[i]; return `<span class="${w ? 'won' : ''}">${i + 1}: ${w ? esc(names()[w] ?? '?') : i < hm.round || (i === hm.round && hm.state === 'pause') ? '–' : '…'}</span>`; }).join('')}</div>`;
     } else if (ph === 'playing') {
       const doneN = players.filter(p => g.results.has(p.id)).length;
       ctrl = `<div class="h-run"><span class="big-time" id="h-timer">${fmt(TIME_LIMIT)}</span><span>${doneN} von ${players.filter(p => p.connected).length} fertig</span></div>
@@ -280,7 +366,7 @@ function startHost(resume) {
     } else if (ph === 'final') {
       main = `<h2>Siegerehrung</h2>${podium(st)}<h3>Letztes Spiel: ${GAMES[played - 1]}</h3>${gameTable(room.lastResults(), names())}<h2>Gesamtwertung</h2>${totalTable(st, played)}`;
     } else if (ph === 'playing') {
-      main = `<h2>Spiel ${g.idx + 1}: ${GAMES[g.idx]}</h2><p class="muted">${GAME_INFO[g.idx].hint}</p>`;
+      main = hm ? '' : `<h2>Spiel ${g.idx + 1}: ${GAMES[g.idx]}</h2><p class="muted">${GAME_INFO[g.idx].hint}</p>`;
     } else {
       main = `<h2>So geht's</h2><ol class="howto"><li>iPad: Seite öffnen oder QR-Code scannen</li><li>Code <b>${code}</b> und Spitznamen eingeben</li><li>Wenn alle da sind: Spiel 1 starten</li></ol>`;
     }
@@ -301,15 +387,16 @@ function startHost(resume) {
     }
     if (e.target.id === 'h-start') {
       sound('go');
-      room.startGame(room.played(), Math.floor(Math.random() * 1e9), Date.now());
+      const gm = room.startGame(room.played(), Math.floor(Math.random() * 1e9), Date.now());
+      if (gm.idx === 3) hmStart(gm.seed, gm.startAt);
       broadcast();
     }
-    if (e.target.id === 'h-end') { if (confirmInline(e.target, 'Wirklich beenden?')) { room.endGame(); if (room.phase() === 'final') confetti(); broadcast(); } }
+    if (e.target.id === 'h-end') { if (confirmInline(e.target, 'Wirklich beenden?')) { if (hm) return hmFinish(); room.endGame(); if (room.phase() === 'final') confetti(); broadcast(); } }
     if (e.target.id === 'h-reset') { if (confirmInline(e.target, 'Punkte auf 0 setzen?')) { room.reset(); broadcast(); } }
   });
 
   setInterval(() => {
-    if (room.phase() !== 'playing') return;
+    if (room.phase() !== 'playing' || hm) return;
     const left = TIME_LIMIT - (Date.now() - room.game().startAt) / 1000;
     const t = $('#h-timer'); if (t) t.textContent = left > TIME_LIMIT ? 'Gleich geht\'s los' : fmt(left);
     if (room.isGameOver(Date.now())) { checkOver(); broadcast(); }
@@ -370,14 +457,61 @@ function startClient(code, name) {
         leaveClient(); tabStore.del('agtd-session'); showStart(); toast('Du wurdest aus der Runde entfernt.', 'bad');
       } else if (m.t === 'state') {
         applyState(c, m);
+      } else if (m.t === 'pos') {
+        if (hmCur && m.r === hmCur.round && Array.isArray(m.p)) {
+          const nm = c.state?.names || {};
+          hmCur.inst.setOthers(m.p.filter(q => q[0] !== c.id).map(([id, x, y]) => ({ id, x, y, name: nm[id] ?? '?', color: hmCur.colors?.[id] ?? '#999' })));
+        }
       }
     },
   });
 }
-function leaveClient() { stopGame(); client?.net.destroy(); client = null; }
+function leaveClient() { stopGame(); hmStop(); client?.net.destroy(); client = null; }
+
+let hmCur = null;
+function hmStop() { if (!hmCur) return; clearInterval(hmCur.timer); hmCur.inst.destroy(); hmCur = null; }
+
+// Spiel 4 on the iPad: one mounted round at a time, driven by the host state
+function handleHm(c, s) {
+  const h = s.hm; if (!h) return;
+  const key = h.seed + ':' + h.round;
+  if (!hmCur || hmCur.key !== key) {
+    stopGame(); hmStop();
+    show('game'); document.body.dataset.mode = 'match';
+    $('#g-title').textContent = `Spiel 4: Hausmeister · Runde ${h.round + 1}/${h.rounds}`;
+    $('#g-pen').textContent = '';
+    const body = $('#g-body'); body.className = 'g-body g3'; body.innerHTML = '';
+    const round = h.round, startAt = Date.now() + h.inMs;
+    const cur = { key, round, startAt, paused: false, colors: h.colors };
+    cur.inst = hausmeister.mount(body, {
+      seed: h.seed, round, me: { name: c.name, color: h.me.color, index: h.me.index },
+      startAt, title: `Runde ${round + 1} / ${h.rounds}`, onStart: () => { sound('go'); pow('LOS!', { color: '#12a65a', big: true, center: true }); },
+    }, {
+      onMove: (x, y) => c.net.send({ t: 'pos', r: round, x, y }),
+      onFound: () => { c.net.send({ t: 'found', r: round }); sound('ok'); pow('GEFUNDEN!', { color: '#ff5fa2', big: true, center: true }); },
+    });
+    cur.timer = setInterval(() => {
+      if (cur.paused) return;
+      const e = (Date.now() - cur.startAt) / 1000;
+      $('#g-time').textContent = e < 0 ? '0:00' : fmt(e);
+    }, 200);
+    hmCur = cur;
+  }
+  hmCur.colors = h.colors;
+  const mine = h.wins.filter(n => n === c.name).length;
+  $('#g-progress').textContent = `Deine Siege: ${mine}`;
+  if (h.state === 'pause' && !hmCur.paused) {
+    hmCur.paused = true;
+    const meWon = h.winnerId && h.winnerId === c.id;
+    hmCur.inst.freeze(h.winner ? `🏆 ${esc(h.winner)} hat ihn gefunden!${meWon ? '<small>Das warst du! Super!</small>' : ''}` : 'Niemand hat ihn gefunden!<small>Hier hat er sich versteckt.</small>');
+    if (meWon) { sound('done'); confetti(); }
+  }
+}
 
 function applyState(c, s) {
   c.state = s;
+  if (hmCur && !(s.phase === 'playing' && s.game?.idx === 3)) hmStop();
+  if (s.phase === 'playing' && s.game?.idx === 3) { $('#offline').classList.remove('show'); $('#me-name').textContent = c.name; handleHm(c, s); return; }
   $('#offline').classList.remove('show');
   const you = s.you || {};
   $('#me-name').textContent = c.name;
@@ -515,4 +649,4 @@ function init() {
 
 document.addEventListener('DOMContentLoaded', init);
 // read-only peek for automated tests
-window.__ag = { get current() { return current; } };
+window.__ag = { get current() { return current; }, hmSeed: () => client?.state?.hm?.seed };

@@ -399,3 +399,26 @@ label { font-size: 22px; }
 .rotate-hint { border: 3px solid var(--ink); }
 #countdown > div { display: flex; flex-direction: column; align-items: center; }
 .hero h1 { color: #fff; text-shadow: 7px 7px 0 var(--red), 10px 10px 0 var(--ink); }
+
+/* ---------- Spiel 4: Hausmeister ---------- */
+.hm-wrap { flex: 1; min-height: 0; position: relative; display: flex; }
+.hm-field { flex: 1; width: 100%; height: 100%; touch-action: none; background: #fffaf0; }
+.hm-wall { stroke: var(--ink); stroke-width: 16; stroke-linecap: square; }
+.hm-furn { stroke: var(--ink); stroke-width: 4; }
+.hm-outline { stroke: var(--ink); stroke-width: 5; }
+.hm-outline-thin { stroke: var(--ink); stroke-width: 3; }
+.hm-room { font-family: "Bangers", sans-serif; font-size: 36px; letter-spacing: 1px; fill: #fff; stroke: var(--ink); stroke-width: 7px; paint-order: stroke; }
+.hm-q { font-family: "Bangers", sans-serif; font-size: 120px; fill: #ffffff30; }
+.hm-name { font-family: "Bangers", sans-serif; font-size: 24px; letter-spacing: 1px; fill: var(--ink); stroke: #fff; stroke-width: 6px; paint-order: stroke; }
+.hm-fig.me .hm-name { fill: var(--red); }
+.hm-fig.me > circle:first-child { stroke-width: 7; }
+.hm-hausmeister.reveal { animation: hmpulse .6s ease-in-out infinite alternate; }
+@keyframes hmpulse { to { transform-box: fill-box; scale: 1.15; } }
+.hm-banner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--yellow); border: var(--line); box-shadow: var(--pop);
+  border-radius: 18px; padding: 18px 30px; font-family: "Bangers", sans-serif; font-size: 44px; letter-spacing: 1px; text-align: center; display: none; pointer-events: none; }
+.hm-banner.show { display: block; animation: burst .4s ease-out; }
+.hm-banner small { display: block; font-family: "Comic Neue", sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0; }
+.h-live { height: min(56vh, 520px); border: var(--line); border-radius: 10px; overflow: hidden; display: flex; margin: 10px 0; }
+.wins { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.wins span { border: 3px solid var(--ink); border-radius: 8px; padding: 2px 10px; background: #fff; font-family: "Bangers", sans-serif; font-size: 20px; }
+.wins span.won { background: var(--yellow); }

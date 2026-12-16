@@ -27,7 +27,7 @@
   <div class="hero">
     <div class="badge">AG Technischer Dienst</div>
     <h1>Technik-Turnier</h1>
-    <p class="lead">Drei Disziplinen: <b>Verkabeln</b>, <b>Pinnwände aufbauen</b>, <b>Aufräumen</b>.<br>Wer ist am schnellsten?</p>
+    <p class="lead">Vier Disziplinen: <b>Verkabeln</b>, <b>Pinnwände</b>, <b>Aufräumen</b> und <b>Finde den Hausmeister</b>.<br>Wer ist am schnellsten?</p>
     <div class="start-btns">
       <button id="btn-play" class="btn huge go">Mitspielen</button>
       <button id="btn-host" class="btn">Runde leiten</button>
@@ -109,6 +109,7 @@
       <button class="btn big" data-practice="0">🔌 Verkabeln</button>
       <button class="btn big" data-practice="1">📌 Pinnwände</button>
       <button class="btn big" data-practice="2">📦 Aufräumen</button>
+      <button class="btn big" data-practice="3">🔍 Hausmeister</button>
     </div>
     <button id="p-back" class="btn ghost">Zurück</button>
   </div>
@@ -128,6 +129,7 @@
     </aside>
     <main class="h-main card">
       <div id="h-ctrl" class="h-ctrl"></div>
+      <div id="h-live" class="h-live" hidden></div>
       <div class="h-players-head"><h3>Mitspielende</h3><span id="h-count" class="muted"></span></div>
       <div id="h-players" class="chips"></div>
       <div id="h-main"></div>

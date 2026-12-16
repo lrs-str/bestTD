@@ -95,6 +95,34 @@ with sync_playwright() as p:
         time.sleep(0.5)
         kids[0].screenshot(path=f'/tmp/shots/3{gi}-kid-results.png'); host.screenshot(path=f'/tmp/shots/3{gi}-host-results.png')
         print('game', gi, kids[0].text_content('#r-big'), '|', kids[1].text_content('#r-big'))
+    # ---- game 4: Hausmeister, 7 rounds
+    HM = '''async () => { const m = await import('./js/schoolmap.js'); const g = window.__agHm; return null; }'''
+    host.click('#h-start')
+    for k in kids: k.wait_for_selector('.hm-field', timeout=8000)
+    wins = {0: 0, 1: 0}
+    for rnd in range(7):
+        winner = rnd % 2 if rnd < 6 else 0
+        k = kids[winner]
+        # wait until this round is mounted on the kid
+        k.wait_for_function(f"document.querySelector('#g-title').textContent.includes('Runde {rnd + 1}/')", timeout=15000)
+        pt = k.evaluate('''async (rnd) => {
+          const m = await import('./js/schoolmap.js');
+          const seed = window.__ag.hmSeed();
+          const h = m.hausmeisterSpot(seed, rnd);
+          const svg = document.querySelector('.hm-field'); const p = svg.createSVGPoint(); p.x = h.x; p.y = h.y;
+          const q = p.matrixTransform(svg.getScreenCTM()); return [q.x, q.y]; }''', rnd)
+        k.mouse.click(pt[0], pt[1])   # tap during countdown: walking starts with the round
+        other = kids[1 - winner]
+        other.mouse.click(600, 420)  # the other one walks around on the corridor
+        if rnd == 1:
+            time.sleep(3.6); other.screenshot(path='/tmp/shots/50-hm-other-walking.png'); host.screenshot(path='/tmp/shots/51-hm-host-live.png')
+        k.wait_for_selector('.hm-banner.show >> text=hat ihn gefunden', timeout=20000)
+        wins[winner] += 1
+        if rnd == 0:
+            time.sleep(0.4); k.screenshot(path='/tmp/shots/52-hm-found.png')
+    kids[0].wait_for_selector('#results.active', timeout=15000)
+    time.sleep(0.5)
+    print('hm result kid0:', kids[0].text_content('#r-big'), '| expected wins', wins)
     host.screenshot(path='/tmp/shots/40-host-final.png', full_page=True)
     print('standings', host.evaluate("JSON.parse(localStorage.getItem('agtd-host')).room.players.map(p=>p.name+':'+p.points.join(','))"))
     br.close()

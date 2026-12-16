@@ -13,9 +13,19 @@
     for (const r of results) if (!r.done) out.push({ id: r.id, time: null, errors: 0, done: false, place: null, points: 0 });
     return out;
   }
+  function rankByWins(entries) {
+    const label = (w) => w === 1 ? "1 Sieg" : w + " Siege";
+    const winners = entries.filter((e) => e.wins > 0).sort((a, b) => b.wins - a.wins || a.winTime - b.winTime);
+    const out = winners.map((e, i) => ({ id: e.id, done: true, time: Math.round(e.winTime * 10) / 10, errors: 0, place: i + 1, points: POINTS[i] ?? 1, label: label(e.wins) }));
+    for (const e of entries) if (!(e.wins > 0)) out.push({ id: e.id, done: false, time: null, errors: 0, place: null, points: 0, label: "0 Siege" });
+    return out;
+  }
 
   // js/room.js
-  var GAMES = ["Verkabeln", "Pinnw\xE4nde", "Aufr\xE4umen"];
+  var GAMES = ["Verkabeln", "Pinnw\xE4nde", "Aufr\xE4umen", "Hausmeister"];
+  var blank = () => GAMES.map(() => 0);
+  var blankT = () => GAMES.map(() => null);
+  var ROUNDS_GAME = 3;
   var COUNTDOWN_MS = 3e3;
   function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
     const players = /* @__PURE__ */ new Map();
@@ -36,7 +46,7 @@
         return { ok: true, player: existing, rejoin: true };
       }
       if (players.size >= maxPlayers) return { ok: false, err: "Die Runde ist voll." };
-      const p = { id: "p" + nextId++, name, token: token2, connected: true, points: [0, 0, 0], times: [null, null, null] };
+      const p = { id: "p" + nextId++, name, token: token2, connected: true, points: blank(), times: blankT() };
       players.set(p.id, p);
       return { ok: true, player: p };
     }
@@ -62,17 +72,23 @@
     }
     function isGameOver(now) {
       if (phase !== "playing") return false;
+      if (game.idx === ROUNDS_GAME) return false;
       if (now > game.startAt + timeLimit * 1e3 + 2e3) return true;
       const active = [...players.values()].filter((p) => p.connected);
       return active.every((p) => game.results.has(p.id));
     }
     function endGame() {
       if (phase !== "playing") return last;
+      if (game.idx === ROUNDS_GAME) return endGameWith(players.size ? [...players.values()].map((p) => ({ id: p.id, done: false, time: null, errors: 0, place: null, points: 0, label: "0 Siege" })) : []);
       const res = [...players.values()].map((p) => {
         const r = game.results.get(p.id);
         return r ? { id: p.id, done: true, time: r.time, errors: r.errors } : { id: p.id, done: false };
       });
-      last = rankGame(res);
+      return endGameWith(rankGame(res));
+    }
+    function endGameWith(ranking) {
+      if (phase !== "playing") return last;
+      last = ranking.filter((r) => players.has(r.id));
       for (const r of last) {
         const p = players.get(r.id);
         p.points[game.idx] = r.points;
@@ -100,8 +116,8 @@
     }
     function reset() {
       for (const p of players.values()) {
-        p.points = [0, 0, 0];
-        p.times = [null, null, null];
+        p.points = blank();
+        p.times = blankT();
       }
       phase = "lobby";
       game = null;
@@ -113,7 +129,7 @@
     }
     function restore(s) {
       players.clear();
-      for (const p of s.players || []) players.set(p.id, { ...p, connected: false });
+      for (const p of s.players || []) players.set(p.id, { ...p, connected: false, points: GAMES.map((_, i) => p.points?.[i] ?? 0), times: GAMES.map((_, i) => p.times?.[i] ?? null) });
       nextId = s.nextId || players.size + 1;
       played = s.played || 0;
       last = s.last || [];
@@ -131,6 +147,7 @@
       submit,
       isGameOver,
       endGame,
+      endGameWith,
       standings,
       reset,
       players: () => [...players.values()],
@@ -854,6 +871,371 @@
     } };
   }
 
+  // js/schoolmap.js
+  var R = 22;
+  var WALL = 8;
+  var CORR = { y0: 420, y1: 580 };
+  var COLS = [0, 533, 1067, 1600];
+  var ROOM_DEFS = [
+    { id: "klasse", name: "Klassenraum", color: "#9fd3ff" },
+    { id: "musik", name: "Musikraum", color: "#ffd07a" },
+    { id: "medien", name: "Medienraum", color: "#b9b4ff" },
+    { id: "stellwand", name: "Stellwandraum", color: "#a8ecc0" },
+    { id: "lehrer", name: "Lehrerzimmer", color: "#ffb3c9" },
+    { id: "toilette", name: "Toilette", color: "#c9f1f5" }
+  ];
+  var rooms = ROOM_DEFS.map((d, i) => {
+    const top = i < 3, c = i % 3;
+    const x0 = COLS[c], x1 = COLS[c + 1];
+    const y0 = top ? 0 : CORR.y1, y1 = top ? CORR.y0 : 1e3;
+    const doorX = Math.round((x0 + x1) / 2 + (c === 1 ? 0 : c === 0 ? 60 : -60));
+    return {
+      ...d,
+      top,
+      x0,
+      x1,
+      y0,
+      y1,
+      doorX,
+      walk: { x0: x0 + WALL + R, x1: x1 - WALL - R, y0: y0 + WALL + R, y1: y1 - WALL - R },
+      door: { x0: doorX - 60 + R, x1: doorX + 60 - R, y0: top ? y1 - 40 : y0 - 40, y1: top ? y1 + 40 : y0 + 40 },
+      doorIn: { x: doorX, y: top ? y1 - WALL - R - 20 : y0 + WALL + R + 20 },
+      doorOut: { x: doorX, y: top ? CORR.y0 + WALL + R + 20 : CORR.y1 - WALL - R - 20 }
+    };
+  });
+  var MAP = {
+    w: 1600,
+    h: 1e3,
+    wall: WALL * 2,
+    corridor: { x0: 0, x1: 1600, ...CORR },
+    corridorWalk: { x0: WALL + R, x1: 1600 - WALL - R, y0: CORR.y0 + WALL + R, y1: CORR.y1 - WALL - R },
+    rooms
+  };
+  var inside = (p, r) => p.x >= r.x0 - 0.01 && p.x <= r.x1 + 0.01 && p.y >= r.y0 - 0.01 && p.y <= r.y1 + 0.01;
+  function regionOf(p) {
+    if (inside(p, MAP.corridorWalk)) return "flur";
+    for (const r of rooms) if (inside(p, r.walk) || inside(p, r.door)) return r.id;
+    return null;
+  }
+  var roomById = (id) => rooms.find((r) => r.id === id);
+  function route(a, b) {
+    const ra = regionOf(a), rb = regionOf(b);
+    if (!ra || !rb || ra === rb) return [b];
+    const pts = [];
+    if (ra !== "flur") {
+      const r = roomById(ra);
+      pts.push(r.doorIn, r.doorOut);
+    }
+    if (rb !== "flur") {
+      const r = roomById(rb);
+      pts.push(r.doorOut, r.doorIn);
+    }
+    pts.push(b);
+    return pts.map((p) => ({ x: p.x, y: p.y }));
+  }
+  var clampRect = (p, r) => ({ x: Math.min(r.x1, Math.max(r.x0, p.x)), y: Math.min(r.y1, Math.max(r.y0, p.y)) });
+  function clampToWalkable(p) {
+    let best = null, bd = Infinity;
+    for (const r of [MAP.corridorWalk, ...rooms.map((r2) => r2.walk)]) {
+      const q = clampRect(p, r), d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < bd) {
+        bd = d;
+        best = q;
+      }
+    }
+    return best;
+  }
+  function hausmeisterSpot(seed, round) {
+    const r = rng(seed * 101 + round * 7919 + 3);
+    const room = rooms[randInt(r, 0, rooms.length - 1)];
+    for (let i = 0; i < 50; i++) {
+      const w = room.walk;
+      const p = { x: Math.round(w.x0 + 30 + r() * (w.x1 - w.x0 - 60)), y: Math.round(w.y0 + 30 + r() * (w.y1 - w.y0 - 60)) };
+      if (Math.hypot(p.x - room.doorIn.x, p.y - room.doorIn.y) > 150) return p;
+    }
+    return { x: Math.round((room.walk.x0 + room.walk.x1) / 2), y: Math.round(room.top ? room.walk.y0 + 40 : room.walk.y1 - 40) };
+  }
+  var spawnPoint = (i) => ({ x: 60 + Math.floor(i / 5) * 44, y: 456 + i % 5 * 22 });
+  var TOUCH_DIST = 2 * R + 6;
+  var SPEED = 420;
+
+  // js/games/hausmeister.js
+  var NS2 = "http://www.w3.org/2000/svg";
+  var el2 = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(NS2, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent?.appendChild(e);
+    return e;
+  };
+  var PLAYER_COLORS = ["#ef3b2c", "#1f6ff0", "#12a65a", "#ff8a00", "#a14bd8", "#ff5fa2", "#00b3b3", "#8b5a2b", "#ffd31a", "#7a8b99", "#2c2c9e", "#6fd13a"];
+  function furniture(g, r) {
+    const w = r.walk, cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2;
+    const box = (x, y, wd, ht, fill, rx = 6) => el2("rect", { x: x - wd / 2, y: y - ht / 2, width: wd, height: ht, rx, fill, class: "hm-furn" }, g);
+    const dot = (x, y, rr, fill) => el2("circle", { cx: x, cy: y, r: rr, fill, class: "hm-furn" }, g);
+    switch (r.id) {
+      case "klasse":
+        box(cx, r.top ? w.y0 + 8 : w.y1 - 8, 260, 14, "#2f5d3a", 3);
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) box(cx - 140 + i * 140, cy - 40 + j * 110, 90, 44, "#d9a05b");
+        break;
+      case "musik":
+        box(w.x0 + 90, w.y0 + 50, 150, 60, "#333");
+        for (let i = 0; i < 7; i++) el2("rect", { x: w.x0 + 22 + i * 19, y: w.y0 + 58, width: 14, height: 26, fill: "#fff", class: "hm-furn" }, g);
+        dot(w.x1 - 90, cy, 34, "#ef3b2c");
+        dot(w.x1 - 150, cy + 50, 24, "#ffd31a");
+        dot(w.x1 - 40, cy + 70, 22, "#ffd31a");
+        break;
+      case "medien":
+        for (let i = 0; i < 3; i++) {
+          box(cx - 150 + i * 150, cy, 110, 60, "#d9a05b");
+          box(cx - 150 + i * 150, cy - 14, 60, 18, "#333", 3);
+        }
+        dot(w.x0 + 40, w.y1 - 40, 28, "#ef3b2c");
+        break;
+      case "stellwand":
+        for (let i = 0; i < 4; i++) box(w.x0 + 70 + i * 110, cy, 16, 150, "#c98a4b", 2);
+        box(w.x1 - 60, w.y1 - 60, 70, 70, "#9aa3ad");
+        break;
+      case "lehrer":
+        box(cx, cy, 300, 110, "#d9a05b", 14);
+        for (let i = 0; i < 4; i++) {
+          dot(cx - 110 + i * 73, cy - 80, 16, "#1f6ff0");
+          dot(cx - 110 + i * 73, cy + 80, 16, "#1f6ff0");
+        }
+        box(w.x1 - 40, w.y0 + 60, 40, 90, "#7a8b99");
+        break;
+      case "toilette":
+        for (let i = 0; i < 4; i++) {
+          box(w.x0 + 60 + i * 100, r.top ? w.y0 + 50 : w.y1 - 50, 86, 100, "#ffffff", 4);
+          dot(w.x0 + 60 + i * 100, r.top ? w.y0 + 40 : w.y1 - 40, 16, "#c9f1f5");
+        }
+        box(cx + 60, cy + (r.top ? 60 : -60), 160, 34, "#ffffff", 8);
+        break;
+    }
+  }
+  function hausmeisterArt(g) {
+    el2("circle", { r: 30, fill: "#3b6fd8", class: "hm-outline" }, g);
+    el2("rect", { x: -22, y: -6, width: 44, height: 10, fill: "#ffd31a", class: "hm-outline-thin" }, g);
+    el2("circle", { r: 17, fill: "#f2c39b", class: "hm-outline" }, g);
+    el2("path", { d: "M-17 -4 A17 17 0 0 1 17 -4 L22 -2 L-17 -2 Z", fill: "#ff8a00", class: "hm-outline-thin" }, g);
+    el2("path", { d: "M-9 8 Q0 2 9 8", fill: "none", stroke: "#5a3a1a", "stroke-width": 5, "stroke-linecap": "round" }, g);
+    const key = el2("g", { transform: "translate(30 18) rotate(30)" }, g);
+    el2("rect", { x: -3, y: -16, width: 6, height: 26, fill: "#9aa3ad", class: "hm-outline-thin" }, key);
+    el2("circle", { cy: -18, r: 7, fill: "#9aa3ad", class: "hm-outline-thin" }, key);
+  }
+  function figure(parent, name, color) {
+    const g = el2("g", { class: "hm-fig" }, parent);
+    el2("circle", { r: R, fill: color, class: "hm-outline" }, g);
+    const eyes = el2("g", {}, g);
+    el2("circle", { cx: 7, cy: -7, r: 6, fill: "#fff", class: "hm-outline-thin" }, eyes);
+    el2("circle", { cx: 7, cy: 7, r: 6, fill: "#fff", class: "hm-outline-thin" }, eyes);
+    el2("circle", { cx: 10, cy: -7, r: 2.5, fill: "#111" }, eyes);
+    el2("circle", { cx: 10, cy: 7, r: 2.5, fill: "#111" }, eyes);
+    const t = el2("text", { y: -R - 10, "text-anchor": "middle", class: "hm-name" }, g);
+    t.textContent = name;
+    return { g, eyes, x: 0, y: 0, dir: 0 };
+  }
+  var place = (f, x, y) => {
+    f.x = x;
+    f.y = y;
+    f.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  };
+  var face = (f, dx, dy) => {
+    if (Math.abs(dx) + Math.abs(dy) < 0.5) return;
+    f.dir = Math.atan2(dy, dx) * 180 / Math.PI;
+    f.eyes.setAttribute("transform", `rotate(${f.dir.toFixed(0)})`);
+  };
+  function mount4(root, opts, cbs = {}) {
+    root.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "hm-wrap";
+    root.appendChild(wrap);
+    const svg2 = el2("svg", { viewBox: `0 0 ${MAP.w} ${MAP.h}`, class: "hm-field", preserveAspectRatio: "xMidYMid meet" });
+    wrap.appendChild(svg2);
+    const banner = document.createElement("div");
+    banner.className = "hm-banner";
+    wrap.appendChild(banner);
+    const defs = el2("defs", {}, svg2);
+    const pat = el2("pattern", { id: "hm-hatch", width: 18, height: 18, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
+    el2("rect", { width: 18, height: 18, fill: "#2b2f45" }, pat);
+    el2("rect", { width: 7, height: 18, fill: "#363b57" }, pat);
+    const gFloor = el2("g", {}, svg2), gFurn = el2("g", {}, svg2), gHm = el2("g", {}, svg2), gOthers = el2("g", {}, svg2);
+    const gWalls = el2("g", {}, svg2), gFog = el2("g", {}, svg2), gLabels = el2("g", {}, svg2), gMe = el2("g", {}, svg2), gUi = el2("g", {}, svg2);
+    el2("rect", { x: 0, y: MAP.corridor.y0, width: MAP.w, height: MAP.corridor.y1 - MAP.corridor.y0, fill: "#f3e6c8" }, gFloor);
+    for (let x = 0; x < MAP.w; x += 80) el2("line", { x1: x, y1: MAP.corridor.y0, x2: x, y2: MAP.corridor.y1, stroke: "#e2d2ac", "stroke-width": 3 }, gFloor);
+    for (const r of MAP.rooms) {
+      el2("rect", { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0, fill: r.color }, gFloor);
+      furniture(gFurn, r);
+    }
+    const wall = (x1, y1, x2, y2) => el2("line", { x1, y1, x2, y2, class: "hm-wall" }, gWalls);
+    wall(0, 0, MAP.w, 0);
+    wall(0, MAP.h, MAP.w, MAP.h);
+    wall(0, 0, 0, MAP.h);
+    wall(MAP.w, 0, MAP.w, MAP.h);
+    for (const r of MAP.rooms) {
+      if (r.x0 > 0) wall(r.x0, r.y0, r.x0, r.y1);
+      const wy = r.top ? r.y1 : r.y0;
+      wall(r.x0, wy, r.doorX - 60, wy);
+      wall(r.doorX + 60, wy, r.x1, wy);
+    }
+    const fog = {};
+    for (const r of MAP.rooms) {
+      const f = el2("g", { class: "hm-fog" }, gFog);
+      el2("rect", { x: r.x0 + 6, y: r.y0 + 6, width: r.x1 - r.x0 - 12, height: r.y1 - r.y0 - 12, fill: "url(#hm-hatch)" }, f);
+      const q = el2("text", { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 + 40, "text-anchor": "middle", class: "hm-q" }, f);
+      q.textContent = "?";
+      fog[r.id] = f;
+      const lx = (r.x0 + r.x1) / 2, ly = r.top ? r.y0 + 52 : r.y1 - 26;
+      const t = el2("text", { x: lx, y: ly, "text-anchor": "middle", class: "hm-room" }, gLabels);
+      t.textContent = r.name;
+    }
+    const hmPos = hausmeisterSpot(opts.seed, opts.round);
+    const hmRoom = regionOf(hmPos);
+    const hmG = el2("g", { transform: `translate(${hmPos.x} ${hmPos.y})`, class: "hm-hausmeister" }, gHm);
+    hausmeisterArt(hmG);
+    const hmLabel = el2("text", { y: -44, "text-anchor": "middle", class: "hm-name" }, hmG);
+    hmLabel.textContent = "Hausmeister";
+    if (opts.hideHausmeister) hmG.style.display = "none";
+    let me = null, path = [], frozen = false, found = false, target = null;
+    const marker = el2("g", { class: "hm-target", style: "display:none" }, gUi);
+    el2("path", { d: "M-14 -14 L14 14 M14 -14 L-14 14", stroke: "#111", "stroke-width": 10, "stroke-linecap": "round" }, marker);
+    el2("path", { d: "M-14 -14 L14 14 M14 -14 L-14 14", stroke: "#ffd31a", "stroke-width": 5, "stroke-linecap": "round" }, marker);
+    if (opts.me) {
+      me = figure(gMe, opts.me.name, opts.me.color);
+      me.g.classList.add("me");
+      const s = spawnPoint(opts.me.index || 0);
+      place(me, s.x, s.y);
+    }
+    const others = /* @__PURE__ */ new Map();
+    function setOthers(list) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const o of list) {
+        seen.add(o.id);
+        let e = others.get(o.id);
+        if (!e) {
+          e = { fig: figure(gOthers, o.name, o.color), tx: o.x, ty: o.y };
+          place(e.fig, o.x, o.y);
+          others.set(o.id, e);
+        }
+        e.tx = o.x;
+        e.ty = o.y;
+      }
+      for (const [id, e] of others) if (!seen.has(id)) {
+        e.fig.g.remove();
+        others.delete(id);
+      }
+    }
+    const toSvg = (ev) => {
+      const pt = svg2.createSVGPoint();
+      pt.x = ev.clientX;
+      pt.y = ev.clientY;
+      return pt.matrixTransform(svg2.getScreenCTM().inverse());
+    };
+    let pid = null;
+    function aim(ev) {
+      if (!me || frozen) return;
+      target = clampToWalkable(toSvg(ev));
+      path = route({ x: me.x, y: me.y }, target);
+      marker.style.display = "";
+      marker.setAttribute("transform", `translate(${target.x} ${target.y})`);
+    }
+    svg2.addEventListener("pointerdown", (e) => {
+      if (!me || frozen) return;
+      e.preventDefault();
+      pid = e.pointerId;
+      svg2.setPointerCapture(pid);
+      aim(e);
+    });
+    svg2.addEventListener("pointermove", (e) => {
+      if (e.pointerId === pid) aim(e);
+    });
+    const up = (e) => {
+      if (e.pointerId === pid) pid = null;
+    };
+    svg2.addEventListener("pointerup", up);
+    svg2.addEventListener("pointercancel", up);
+    let last = performance.now(), lastSend = 0, sentX = null, sentY = null, raf = 0, myRegion = "flur";
+    let waiting = !!opts.startAt;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1e3);
+      last = now;
+      if (waiting) {
+        const rest = Math.ceil((opts.startAt - Date.now()) / 1e3);
+        if (rest > 0) {
+          banner.innerHTML = `${opts.title || ""}<small>Gleich geht's los \u2026 ${rest}</small>`;
+          banner.classList.add("show");
+        } else {
+          waiting = false;
+          if (!frozen) banner.classList.remove("show");
+          opts.onStart?.();
+        }
+      }
+      const locked = frozen || waiting;
+      if (me && !locked && path.length) {
+        let step = SPEED * dt;
+        while (step > 0 && path.length) {
+          const p = path[0], dx = p.x - me.x, dy = p.y - me.y, d = Math.hypot(dx, dy);
+          face(me, dx, dy);
+          if (d <= step) {
+            place(me, p.x, p.y);
+            path.shift();
+            step -= d;
+          } else {
+            place(me, me.x + dx / d * step, me.y + dy / d * step);
+            step = 0;
+          }
+        }
+        if (!path.length) marker.style.display = "none";
+      }
+      if (opts.spectator) {
+        myRegion = "*";
+      } else if (me) myRegion = regionOf(me) || myRegion;
+      for (const r of MAP.rooms) fog[r.id].style.display = opts.spectator || myRegion === r.id ? "none" : "";
+      const k = 1 - Math.exp(-dt * 12);
+      for (const e of others.values()) {
+        const dx = e.tx - e.fig.x, dy = e.ty - e.fig.y;
+        face(e.fig, dx, dy);
+        place(e.fig, e.fig.x + dx * k, e.fig.y + dy * k);
+        const reg = regionOf(e.fig) || "flur";
+        e.fig.g.style.display = opts.spectator || reg === "flur" || reg === myRegion ? "" : "none";
+      }
+      if (me && cbs.onMove && now - lastSend > 100 && (me.x !== sentX || me.y !== sentY)) {
+        lastSend = now;
+        sentX = me.x;
+        sentY = me.y;
+        cbs.onMove(Math.round(me.x), Math.round(me.y));
+      }
+      if (me && !locked && !found && myRegion === hmRoom && Math.hypot(me.x - hmPos.x, me.y - hmPos.y) < TOUCH_DIST) {
+        found = true;
+        frozen = true;
+        path = [];
+        marker.style.display = "none";
+        cbs.onFound?.();
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    return {
+      setOthers,
+      freeze(text, reveal = true) {
+        frozen = true;
+        path = [];
+        marker.style.display = "none";
+        if (reveal) {
+          opts.spectator = true;
+          hmG.style.display = "";
+          hmG.classList.add("reveal");
+        }
+        banner.innerHTML = text;
+        banner.classList.toggle("show", !!text);
+      },
+      hausmeister: () => ({ ...hmPos, room: roomById(hmRoom)?.name }),
+      destroy() {
+        cancelAnimationFrame(raf);
+        root.innerHTML = "";
+      }
+    };
+  }
+
   // js/sound.js
   var ctx = null;
   var on = (() => {
@@ -974,10 +1356,12 @@
   var GAME_INFO = [
     { title: "Verkabeln", hint: "Verbinde alle Ger\xE4te richtig \u2013 so schnell du kannst!" },
     { title: "Pinnw\xE4nde", hint: "Baue alle Pinnw\xE4nde auf und nutze das ganze Material!" },
-    { title: "Aufr\xE4umen", hint: "Bring alles in den richtigen Raum!" }
+    { title: "Aufr\xE4umen", hint: "Bring alles in den richtigen Raum!" },
+    { title: "Finde den Hausmeister", hint: "Lauf durch die Schule und ber\xFChre als Erste:r den Hausmeister! 7 Runden." }
   ];
-  var MODULES = [cabling_exports, boards_exports, cleanup_exports];
-  var levelFor = (idx, seed) => idx === 0 ? genCabling(seed) : idx === 1 ? genBoards(seed) : { items: genCleanup(seed), seed };
+  var hmSolo = { mount: (root, lvl, cbs) => mount4(root, { seed: lvl.seed, round: 0, me: { name: "Du", color: PLAYER_COLORS[0], index: 0 } }, { onFound: () => cbs.onDone() }) };
+  var MODULES = [cabling_exports, boards_exports, cleanup_exports, hmSolo];
+  var levelFor = (idx, seed) => idx === 0 ? genCabling(seed) : idx === 1 ? genBoards(seed) : idx === 2 ? { items: genCleanup(seed), seed } : { seed };
   function show(id) {
     document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
     document.body.dataset.screen = id;
@@ -1108,9 +1492,9 @@
   }
   function gameTable(last, players, youId) {
     if (!last?.length) return '<p class="muted">Noch keine Ergebnisse.</p>';
-    return `<table class="tbl"><tr><th>Platz</th><th>Name</th><th>Zeit</th><th>Punkte</th></tr>${last.map((r) => `
+    return `<table class="tbl"><tr><th>Platz</th><th>Name</th><th>${last[0]?.label ? "Siege" : "Zeit"}</th><th>Punkte</th></tr>${last.map((r) => `
     <tr class="${r.id === youId ? "you" : ""}"><td>${r.place ?? "\u2013"}</td><td>${esc(players[r.id] ?? "?")}</td>
-    <td>${r.done ? fmt(r.time) + (r.errors ? ` <small>(${r.errors} Fehler)</small>` : "") : "nicht fertig"}</td><td><b>${r.points}</b></td></tr>`).join("")}</table>`;
+    <td>${r.label ? esc(r.label) : r.done ? fmt(r.time) + (r.errors ? ` <small>(${r.errors} Fehler)</small>` : "") : "nicht fertig"}</td><td><b>${r.points}</b></td></tr>`).join("")}</table>`;
   }
   function totalTable(standings, played, youId) {
     return `<table class="tbl"><tr><th>#</th><th>Name</th>${GAMES.map((g, i) => `<th class="${i < played ? "" : "dim"}">${g}</th>`).join("")}<th>Gesamt</th></tr>${standings.map((s) => `
@@ -1146,6 +1530,95 @@
     let net = null, ready = false, idRetries = 0;
     const save = () => store.set("agtd-host", { code, room: room.snapshot(), at: Date.now() });
     const names = () => Object.fromEntries(room.players().map((p) => [p.id, p.name]));
+    const HM_ROUNDS = 7, HM_ROUND_MS = 6e4, HM_PAUSE_MS = 3500, HM_NEXT_MS = 3e3;
+    let hm = null, live = null;
+    const indexOf = (pid) => Math.max(0, room.players().findIndex((p) => p.id === pid));
+    const colorOf = (pid) => PLAYER_COLORS[indexOf(pid) % PLAYER_COLORS.length];
+    const winnerName = () => hm && hm.state === "pause" ? names()[hm.winners[hm.round]] ?? null : null;
+    function mountLive() {
+      live?.destroy();
+      const box = $("#h-live");
+      box.hidden = false;
+      live = mount4(box, {
+        seed: hm.seed,
+        round: hm.round,
+        me: null,
+        spectator: true,
+        hideHausmeister: true,
+        startAt: hm.roundStart,
+        title: `Runde ${hm.round + 1} / ${HM_ROUNDS}`
+      });
+    }
+    function hmStart(seed, startAt) {
+      hm = { seed, round: 0, state: "run", roundStart: startAt, winners: [], winTimes: [], pos: /* @__PURE__ */ new Map() };
+      mountLive();
+    }
+    function hmEndRound(pid, t) {
+      hm.winners[hm.round] = pid;
+      hm.winTimes[hm.round] = t;
+      hm.state = "pause";
+      hm.pauseUntil = Date.now() + HM_PAUSE_MS;
+      const n = pid ? names()[pid] : null;
+      live?.freeze(n ? `\u{1F3C6} ${esc(n)} hat ihn gefunden!` : "Niemand hat ihn gefunden!");
+      sound("done");
+      broadcast();
+    }
+    function hmNext() {
+      hm.round++;
+      if (hm.round >= HM_ROUNDS) return hmFinish();
+      hm.state = "run";
+      hm.roundStart = Date.now() + HM_NEXT_MS;
+      hm.pos = /* @__PURE__ */ new Map();
+      mountLive();
+      broadcast();
+    }
+    function hmFinish() {
+      const entries = room.players().map((p) => ({
+        id: p.id,
+        wins: hm.winners.filter((w) => w === p.id).length,
+        winTime: hm.winners.reduce((a, w, i) => a + (w === p.id ? hm.winTimes[i] : 0), 0)
+      }));
+      room.endGameWith(rankByWins(entries));
+      hm = null;
+      live?.destroy();
+      live = null;
+      $("#h-live").hidden = true;
+      sound("done");
+      if (room.phase() === "final") confetti();
+      broadcast();
+    }
+    function hmState(pid) {
+      if (!hm) return null;
+      const nm = names();
+      return {
+        seed: hm.seed,
+        round: hm.round,
+        rounds: HM_ROUNDS,
+        state: hm.state,
+        inMs: hm.roundStart - Date.now(),
+        winner: winnerName(),
+        winnerId: hm.state === "pause" ? hm.winners[hm.round] ?? null : null,
+        wins: hm.winners.filter(Boolean).map((w) => nm[w]),
+        me: { index: indexOf(pid), color: colorOf(pid) },
+        colors: Object.fromEntries(room.players().map((p) => [p.id, colorOf(p.id)]))
+      };
+    }
+    setInterval(() => {
+      if (!hm) return;
+      const now = Date.now();
+      if (hm.state === "run" && now > hm.roundStart + HM_ROUND_MS) hmEndRound(null, 0);
+      else if (hm.state === "pause" && now > hm.pauseUntil) hmNext();
+      if (hm && hm.state === "run") {
+        const p = [...hm.pos].map(([id, q]) => [id, q.x, q.y]);
+        if (p.length) {
+          net?.broadcast({ t: "pos", r: hm.round, p });
+          const nm = names();
+          live?.setOthers(p.map(([id, x, y]) => ({ id, x, y, name: nm[id] ?? "?", color: colorOf(id) })));
+        }
+        const t = $("#h-timer");
+        if (t) t.textContent = now < hm.roundStart ? "Gleich \u2026" : fmt((HM_ROUND_MS - (now - hm.roundStart)) / 1e3);
+      }
+    }, 100);
     function stateFor(peerId) {
       const pid = peerToPlayer.get(peerId);
       const g = room.game();
@@ -1160,7 +1633,8 @@
         names: names(),
         last: room.lastResults(),
         standings: st,
-        you: { id: pid, done: !!(g && ph === "playing" && g.results.has(pid)), result: g && ph === "playing" ? g.results.get(pid) || null : null }
+        you: { id: pid, done: !!(g && ph === "playing" && g.results.has(pid)), result: g && ph === "playing" ? g.results.get(pid) || null : null },
+        hm: hmState(pid)
       };
     }
     const broadcast = () => {
@@ -1192,6 +1666,12 @@
           checkOver();
           broadcast();
         }
+      } else if (m.t === "pos") {
+        const pid = peerToPlayer.get(peerId);
+        if (pid && hm && m.r === hm.round && isFinite(m.x) && isFinite(m.y)) hm.pos.set(pid, { x: +m.x, y: +m.y });
+      } else if (m.t === "found") {
+        const pid = peerToPlayer.get(peerId);
+        if (pid && hm && hm.state === "run" && m.r === hm.round && Date.now() >= hm.roundStart) hmEndRound(pid, Math.round((Date.now() - hm.roundStart) / 100) / 10);
       }
     }
     function onLeave(peerId) {
@@ -1268,6 +1748,13 @@
       let ctrl = "", main = "";
       if (ph === "lobby" || ph === "results") {
         ctrl = `<button class="btn big go" id="h-start" ${players.length && ready ? "" : "disabled"}>Spiel ${nextIdx + 1} starten: ${GAMES[nextIdx]}</button>`;
+      } else if (ph === "playing" && hm) {
+        ctrl = `<div class="h-run"><span class="big-time" id="h-timer">1:00</span><span>Runde ${hm.round + 1} / ${HM_ROUNDS}</span></div>
+              <button class="btn" id="h-end">Spiel beenden</button>
+              <div class="wins">${Array.from({ length: HM_ROUNDS }, (_, i) => {
+          const w = hm.winners[i];
+          return `<span class="${w ? "won" : ""}">${i + 1}: ${w ? esc(names()[w] ?? "?") : i < hm.round || i === hm.round && hm.state === "pause" ? "\u2013" : "\u2026"}</span>`;
+        }).join("")}</div>`;
       } else if (ph === "playing") {
         const doneN = players.filter((p) => g.results.has(p.id)).length;
         ctrl = `<div class="h-run"><span class="big-time" id="h-timer">${fmt(TIME_LIMIT)}</span><span>${doneN} von ${players.filter((p) => p.connected).length} fertig</span></div>
@@ -1280,7 +1767,7 @@
       } else if (ph === "final") {
         main = `<h2>Siegerehrung</h2>${podium(st)}<h3>Letztes Spiel: ${GAMES[played - 1]}</h3>${gameTable(room.lastResults(), names())}<h2>Gesamtwertung</h2>${totalTable(st, played)}`;
       } else if (ph === "playing") {
-        main = `<h2>Spiel ${g.idx + 1}: ${GAMES[g.idx]}</h2><p class="muted">${GAME_INFO[g.idx].hint}</p>`;
+        main = hm ? "" : `<h2>Spiel ${g.idx + 1}: ${GAMES[g.idx]}</h2><p class="muted">${GAME_INFO[g.idx].hint}</p>`;
       } else {
         main = `<h2>So geht's</h2><ol class="howto"><li>iPad: Seite \xF6ffnen oder QR-Code scannen</li><li>Code <b>${code}</b> und Spitznamen eingeben</li><li>Wenn alle da sind: Spiel 1 starten</li></ol>`;
       }
@@ -1306,11 +1793,13 @@
       }
       if (e.target.id === "h-start") {
         sound("go");
-        room.startGame(room.played(), Math.floor(Math.random() * 1e9), Date.now());
+        const gm = room.startGame(room.played(), Math.floor(Math.random() * 1e9), Date.now());
+        if (gm.idx === 3) hmStart(gm.seed, gm.startAt);
         broadcast();
       }
       if (e.target.id === "h-end") {
         if (confirmInline(e.target, "Wirklich beenden?")) {
+          if (hm) return hmFinish();
           room.endGame();
           if (room.phase() === "final") confetti();
           broadcast();
@@ -1324,7 +1813,7 @@
       }
     });
     setInterval(() => {
-      if (room.phase() !== "playing") return;
+      if (room.phase() !== "playing" || hm) return;
       const left = TIME_LIMIT - (Date.now() - room.game().startAt) / 1e3;
       const t = $("#h-timer");
       if (t) t.textContent = left > TIME_LIMIT ? "Gleich geht's los" : fmt(left);
@@ -1405,17 +1894,91 @@
           toast("Du wurdest aus der Runde entfernt.", "bad");
         } else if (m.t === "state") {
           applyState(c, m);
+        } else if (m.t === "pos") {
+          if (hmCur && m.r === hmCur.round && Array.isArray(m.p)) {
+            const nm = c.state?.names || {};
+            hmCur.inst.setOthers(m.p.filter((q) => q[0] !== c.id).map(([id, x, y]) => ({ id, x, y, name: nm[id] ?? "?", color: hmCur.colors?.[id] ?? "#999" })));
+          }
         }
       }
     });
   }
   function leaveClient() {
     stopGame();
+    hmStop();
     client?.net.destroy();
     client = null;
   }
+  var hmCur = null;
+  function hmStop() {
+    if (!hmCur) return;
+    clearInterval(hmCur.timer);
+    hmCur.inst.destroy();
+    hmCur = null;
+  }
+  function handleHm(c, s) {
+    const h = s.hm;
+    if (!h) return;
+    const key = h.seed + ":" + h.round;
+    if (!hmCur || hmCur.key !== key) {
+      stopGame();
+      hmStop();
+      show("game");
+      document.body.dataset.mode = "match";
+      $("#g-title").textContent = `Spiel 4: Hausmeister \xB7 Runde ${h.round + 1}/${h.rounds}`;
+      $("#g-pen").textContent = "";
+      const body = $("#g-body");
+      body.className = "g-body g3";
+      body.innerHTML = "";
+      const round = h.round, startAt = Date.now() + h.inMs;
+      const cur = { key, round, startAt, paused: false, colors: h.colors };
+      cur.inst = mount4(body, {
+        seed: h.seed,
+        round,
+        me: { name: c.name, color: h.me.color, index: h.me.index },
+        startAt,
+        title: `Runde ${round + 1} / ${h.rounds}`,
+        onStart: () => {
+          sound("go");
+          pow("LOS!", { color: "#12a65a", big: true, center: true });
+        }
+      }, {
+        onMove: (x, y) => c.net.send({ t: "pos", r: round, x, y }),
+        onFound: () => {
+          c.net.send({ t: "found", r: round });
+          sound("ok");
+          pow("GEFUNDEN!", { color: "#ff5fa2", big: true, center: true });
+        }
+      });
+      cur.timer = setInterval(() => {
+        if (cur.paused) return;
+        const e = (Date.now() - cur.startAt) / 1e3;
+        $("#g-time").textContent = e < 0 ? "0:00" : fmt(e);
+      }, 200);
+      hmCur = cur;
+    }
+    hmCur.colors = h.colors;
+    const mine = h.wins.filter((n) => n === c.name).length;
+    $("#g-progress").textContent = `Deine Siege: ${mine}`;
+    if (h.state === "pause" && !hmCur.paused) {
+      hmCur.paused = true;
+      const meWon = h.winnerId && h.winnerId === c.id;
+      hmCur.inst.freeze(h.winner ? `\u{1F3C6} ${esc(h.winner)} hat ihn gefunden!${meWon ? "<small>Das warst du! Super!</small>" : ""}` : "Niemand hat ihn gefunden!<small>Hier hat er sich versteckt.</small>");
+      if (meWon) {
+        sound("done");
+        confetti();
+      }
+    }
+  }
   function applyState(c, s) {
     c.state = s;
+    if (hmCur && !(s.phase === "playing" && s.game?.idx === 3)) hmStop();
+    if (s.phase === "playing" && s.game?.idx === 3) {
+      $("#offline").classList.remove("show");
+      $("#me-name").textContent = c.name;
+      handleHm(c, s);
+      return;
+    }
     $("#offline").classList.remove("show");
     const you = s.you || {};
     $("#me-name").textContent = c.name;
@@ -1601,5 +2164,5 @@
   document.addEventListener("DOMContentLoaded", init);
   window.__ag = { get current() {
     return current;
-  } };
+  }, hmSeed: () => client?.state?.hm?.seed };
 })();

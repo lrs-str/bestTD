@@ -91,3 +91,16 @@ test('cleanup gives 12 items with each room at least 3', () => {
     for (const r of ROOMS) assert.ok(items.filter(i => i.room === r.id).length >= 3);
   }
 });
+
+import { rankByWins } from '../js/scoring.js';
+test('hausmeister ranking by wins, then win time; no wins = 0 points', () => {
+  const res = rankByWins([
+    { id: 'a', wins: 2, winTime: 30 }, { id: 'b', wins: 3, winTime: 50 },
+    { id: 'c', wins: 2, winTime: 20 }, { id: 'd', wins: 0, winTime: 0 },
+  ]);
+  const p = Object.fromEntries(res.map(r => [r.id, r.points]));
+  assert.deepEqual(p, { b: 10, c: 8, a: 6, d: 0 });
+  assert.equal(res.find(r => r.id === 'b').label, '3 Siege');
+  assert.equal(res.find(r => r.id === 'c').label, '2 Siege');
+  assert.equal(rankByWins([{ id: 'x', wins: 1, winTime: 5 }])[0].label, '1 Sieg');
+});

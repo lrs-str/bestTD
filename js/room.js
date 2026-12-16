@@ -1,7 +1,10 @@
 // Host-side room state. No network, no DOM: easy to test.
 import { rankGame } from './scoring.js';
 
-export const GAMES = ['Verkabeln', 'Pinnwände', 'Aufräumen'];
+export const GAMES = ['Verkabeln', 'Pinnwände', 'Aufräumen', 'Hausmeister'];
+const blank = () => GAMES.map(() => 0);
+const blankT = () => GAMES.map(() => null);
+export const ROUNDS_GAME = 3; // index of the round-based game (ends by its own rounds)
 export const COUNTDOWN_MS = 3000;
 
 export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
@@ -25,7 +28,7 @@ export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
       return { ok: true, player: existing, rejoin: true };
     }
     if (players.size >= maxPlayers) return { ok: false, err: 'Die Runde ist voll.' };
-    const p = { id: 'p' + nextId++, name, token, connected: true, points: [0, 0, 0], times: [null, null, null] };
+    const p = { id: 'p' + nextId++, name, token, connected: true, points: blank(), times: blankT() };
     players.set(p.id, p);
     return { ok: true, player: p };
   }
@@ -49,6 +52,7 @@ export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
 
   function isGameOver(now) {
     if (phase !== 'playing') return false;
+    if (game.idx === ROUNDS_GAME) return false;
     if (now > game.startAt + timeLimit * 1000 + 2000) return true;
     const active = [...players.values()].filter(p => p.connected);
     return active.every(p => game.results.has(p.id));
@@ -56,11 +60,18 @@ export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
 
   function endGame() {
     if (phase !== 'playing') return last;
+    if (game.idx === ROUNDS_GAME) return endGameWith(players.size ? [...players.values()].map(p => ({ id: p.id, done: false, time: null, errors: 0, place: null, points: 0, label: '0 Siege' })) : []);
     const res = [...players.values()].map(p => {
       const r = game.results.get(p.id);
       return r ? { id: p.id, done: true, time: r.time, errors: r.errors } : { id: p.id, done: false };
     });
-    last = rankGame(res);
+    return endGameWith(rankGame(res));
+  }
+
+  // finish the running game with a ready ranking [{id, done, time, points, ...}]
+  function endGameWith(ranking) {
+    if (phase !== 'playing') return last;
+    last = ranking.filter(r => players.has(r.id));
     for (const r of last) {
       const p = players.get(r.id);
       p.points[game.idx] = r.points;
@@ -87,7 +98,7 @@ export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
   }
 
   function reset() {
-    for (const p of players.values()) { p.points = [0, 0, 0]; p.times = [null, null, null]; }
+    for (const p of players.values()) { p.points = blank(); p.times = blankT(); }
     phase = 'lobby'; game = null; last = []; played = 0;
   }
 
@@ -96,7 +107,7 @@ export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
   }
   function restore(s) {
     players.clear();
-    for (const p of s.players || []) players.set(p.id, { ...p, connected: false });
+    for (const p of s.players || []) players.set(p.id, { ...p, connected: false, points: GAMES.map((_, i) => p.points?.[i] ?? 0), times: GAMES.map((_, i) => p.times?.[i] ?? null) });
     nextId = s.nextId || players.size + 1;
     played = s.played || 0; last = s.last || []; game = null;
     phase = played >= GAMES.length ? 'final' : played > 0 ? 'results' : 'lobby';
@@ -104,7 +115,7 @@ export function createRoom({ maxPlayers = 30, timeLimit = 180 } = {}) {
 
   return {
     snapshot, restore, played: () => played,
-    join, leave, kick, startGame, submit, isGameOver, endGame, standings, reset,
+    join, leave, kick, startGame, submit, isGameOver, endGame, endGameWith, standings, reset,
     players: () => [...players.values()],
     lastResults: () => last,
     phase: () => phase,
