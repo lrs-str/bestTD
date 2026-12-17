@@ -37,13 +37,21 @@ function furniture(g, r) {
       for (let i = 0; i < 4; i++) { dot(cx - 110 + i * 73, cy - 80, 16, '#1f6ff0'); dot(cx - 110 + i * 73, cy + 80, 16, '#1f6ff0'); }
       box(w.x1 - 40, w.y0 + 60, 40, 90, '#7a8b99');
       break;
-    case 'toilette':
-      for (let i = 0; i < 4; i++) {
-        box(w.x0 + 60 + i * 100, r.top ? w.y0 + 50 : w.y1 - 50, 86, 100, '#ffffff', 4);
-        dot(w.x0 + 60 + i * 100, r.top ? w.y0 + 40 : w.y1 - 40, 16, '#c9f1f5');
+    case 'sekretariat': {
+      // Theke zur Tür hin, zwei Schreibtische mit Bildschirm, Aktenschränke, Drucker, Pflanze
+      const ty = r.top ? w.y1 - 70 : w.y0 + 70;
+      box(r.doorX + 150, ty, 180, 34, '#d9a05b', 6);
+      for (let i = 0; i < 2; i++) {
+        const dx = cx - 120 + i * 200, dy = r.top ? w.y0 + 90 : w.y1 - 90;
+        box(dx, dy, 130, 64, '#d9a05b');
+        box(dx, dy - 14, 54, 16, '#333', 3);
+        dot(dx, dy + (r.top ? 52 : -52), 16, '#1f6ff0');
       }
-      box(cx + 60, cy + (r.top ? 60 : -60), 160, 34, '#ffffff', 8);
+      for (let i = 0; i < 3; i++) box(w.x1 - 30, w.y0 + 70 + i * 66, 44, 58, '#7a8b99', 3);
+      box(w.x0 + 50, r.top ? w.y1 - 50 : w.y0 + 50, 60, 50, '#e9ecef', 6);
+      dot(w.x0 + 34, r.top ? w.y0 + 34 : w.y1 - 34, 22, '#12a65a');
       break;
+    }
   }
 }
 

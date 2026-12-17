@@ -12,7 +12,7 @@ const ROOM_DEFS = [
   { id: 'medien', name: 'Medienraum', color: '#b9b4ff' },
   { id: 'stellwand', name: 'Stellwandraum', color: '#a8ecc0' },
   { id: 'lehrer', name: 'Lehrerzimmer', color: '#ffb3c9' },
-  { id: 'toilette', name: 'Toilette', color: '#c9f1f5' },
+  { id: 'sekretariat', name: 'Sekretariat', color: '#c9f1f5' },
 ];
 
 const rooms = ROOM_DEFS.map((d, i) => {

@@ -15,7 +15,7 @@ Ein lebendiges Wettrennen als Abschluss. Alle steuern eine Figur durch **dieselb
 
 ## So funktioniert es
 
-- **Karte:** Ein Flur in der Mitte, oben und unten je 3 Räume mit Tür zum Flur: Klassenraum, Musikraum, Medienraum, Stellwandraum, Lehrerzimmer, Toilette. Gezeichnet im Comic-Stil von oben, mit Möbeln als Deko.
+- **Karte:** Ein Flur in der Mitte, oben und unten je 3 Räume mit Tür zum Flur: Klassenraum, Musikraum, Medienraum, Stellwandraum, Lehrerzimmer, Sekretariat. Gezeichnet im Comic-Stil von oben, mit Möbeln als Deko.
 - **Nebel:** In einen Raum sieht man erst hinein, wenn die eigene Figur drin ist. Fremde Figuren in anderen Räumen sieht man nicht, auf dem Flur sieht man alle.
 - **Steuerung:** Auf ein Ziel tippen oder den Finger gedrückt halten und ziehen. Die Figur läuft automatisch durch die Türen.
 - **Figuren:** ein Kreis in eigener Farbe mit Namen darüber. Figuren laufen durcheinander hindurch.
